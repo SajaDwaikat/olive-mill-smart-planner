@@ -1,5 +1,5 @@
 # Olive & Olive-Mill Supply-Chain Smart Planner
-مخطط ذكي لسلاسل إمداد الزيتون والمعاصر (جنين، طوباس والأغوار الشمالية، نابلس)
+مخطط ذكي لسلاسل إمداد الزيتون والمعاصر (جنين، طوباس ، نابلس)
 
 Final project for *Spatial Data Analysis* (An-Najah National University, Dr. Ihab Hijazi).
 
