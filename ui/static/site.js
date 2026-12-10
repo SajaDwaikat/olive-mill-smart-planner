@@ -115,7 +115,7 @@ $('#dform').onsubmit=async e=>{e.preventDefault();const q=$('#dq').value.trim();
 // chat
 const log=$('#log');let ans=L.layerGroup().addTo(map);
 function add(cls,html){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
-function table(rows){if(!rows||!rows.length)return'<i>لا نتائج.</i>';const ks=Object.keys(rows[0]).filter(k=>typeof rows[0][k]!=='object'&&!['gid','mill_gid'].includes(k));return`<table class="t"><tr>${ks.map(k=>`<th>${esc(LBL[k]||k)}</th>`).join('')}</tr>${rows.slice(0,25).map(r=>`<tr>${ks.map(k=>`<td>${esc(tv(r[k]))}</td>`).join('')}</tr>`).join('')}</table>`}
+function table(rows){if(!rows||!rows.length)return'<i>لا نتائج.</i>';const ks=Object.keys(rows[0]).filter(k=>typeof rows[0][k]!=='object'&&!['gid','mill_gid','lon','lat'].includes(k));return`<table class="t"><tr>${ks.map(k=>`<th>${esc(LBL[k]||k)}</th>`).join('')}</tr>${rows.slice(0,25).map(r=>`<tr>${ks.map(k=>`<td>${esc(tv(r[k]))}</td>`).join('')}</tr>`).join('')}</table>`}
 async function streamAsk(q){const resp=await fetch('/api/ask_stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});
  const rdr=resp.body.getReader(),dec=new TextDecoder();let buf='';
  async function next(){while(true){const i=buf.indexOf('\n');if(i>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(l.trim())return JSON.parse(l);continue}
@@ -129,6 +129,7 @@ async function ask(q){add('u',esc(q));const w=add('b','جارٍ البحث في 
   if(r.kind==='map'){const n=(r.data.features||[]).length;h=`وجدت <b>${n}</b> معصرة وعرضتها على الخريطة.<div class="warn">قاعدة المعاصر عينة جزئية (30 من 116 في PCBS 2019).</div>`;if(n)draw(r.data,'#b8860b')}
   else if(r.kind==='table'){let d=r.data;if(d&&d.features){draw(d,'#c0392b');h=`عُرضت ${d.features.length} نتيجة على الخريطة.`;d=d.features.map(f=>f.properties)}else if(d&&!Array.isArray(d))d=[d];
    h+=(r.note?`<div class="warn">${esc(r.note)}</div>`:'')+table(d)}
+  else if(r.kind==='info'){h=esc(r.data.text)}
   else if(r.kind==='siting'){const d=r.data,sm=d.summary;h=`<b>${esc(sm.scope)}</b><div style="margin:4px 0">${esc(sm.text)}</div>`;
    if(d.center){L.circle([d.center.lat,d.center.lon],{radius:d.radius_km*1000,color:'#b5562b',weight:2,fillOpacity:.04,dashArray:'6 4'}).addTo(ans)}
    d.mills.forEach(m=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'mill-ic',html:'🫒',iconSize:[24,24]})}).bindPopup(popupHtml('olive_mills',{gid:m.gid,name_ar:m.name_ar,mill_type:m.mill_type,gov:m.gov,confidence:m.confidence})).addTo(ans));

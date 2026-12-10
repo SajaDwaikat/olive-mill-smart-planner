@@ -9,10 +9,9 @@ CAVEAT = "مواقع مرشّحة من تحليل متعدد المعايير (�
 def _f(v):
     return float(v) if v is not None else None
 
-def site_advisor(conn, place=None, gov=None, radius_km=5.0, top=5):
+def site_advisor(conn, place=None, gov=None, radius_km=5.0, top=5, center=None):
     R = float(radius_km) * 1000
-    center = None
-    if place:
+    if place and not center:
         r = conn.execute("""select communityname_arabic, governoratename_arabic, ST_X(geom), ST_Y(geom),
                  ST_X(ST_Transform(geom,4326)), ST_Y(ST_Transform(geom,4326))
                  from clean.communities where communityname_arabic=%s limit 1""", (place,)).fetchone()
@@ -73,6 +72,11 @@ def site_advisor(conn, place=None, gov=None, radius_km=5.0, top=5):
                       "underserved_5km": s[2], "underserved_pop": int(s[3]), "lon": _f(c[13]), "lat": _f(c[14]),
                       "gov": c[15], "dist_from_place_km": dcen})
     names = [m[1] for m in mills[:8]]
+    nearest = []
+    if center:
+        nearest = [{"name": r[0], "km": round(float(r[1]) / 1000, 1)} for r in conn.execute(
+            "select name_ar, ST_Distance(geom, ST_SetSRID(ST_MakePoint(%s,%s),28191)) d from clean.olive_mills order by d limit 3",
+            (center["x"], center["y"])).fetchall()]
     if center and sufficient:
         near = min(cands, key=lambda x: x["dist_from_place_km"]) if cands else None
         text = "يوجد %d معصرة ضمن %g كم من %s (%s)%s، فالمنطقة مخدومة بشكل كافٍ." % (
@@ -95,10 +99,21 @@ def site_advisor(conn, place=None, gov=None, radius_km=5.0, top=5):
             text += " يوجد حوالي %g كم² شديدة الملاءمة (الدرجة 80+) على بعد أكثر من 5 كم عن أي معصرة." % (gap_cells * 0.25)
         elif cands:
             text += " لا توجد مناطق شديدة الملاءمة (80+) في الفجوات؛ أعلى درجة بين المقترحات %.0f، أي ملاءمة متوسطة." % max(c["score"] for c in cands)
+    if nearest:
+        text += " أقرب المعاصر: " + "، ".join("%s (%s كم)" % (n["name"], n["km"]) for n in nearest) + "."
     summary = {"scope": scope, "verdict": "كافية" if sufficient else "فجوة/نقص", "mills_in_area": len(mills),
-               "mills": names, "communities": n_c, "served_5km_pct": share, "text": text,
+               "mills": names, "nearest_mills": nearest, "communities": n_c, "served_5km_pct": share, "text": text,
                "underserved_top": [{"name": c[0], "pop": c[1], "km": round(c[2], 1) if c[2] is not None else None} for c in under[:8]],
                "candidates": cands, "gap_high_km2": gap_cells * 0.25, "caveat": CAVEAT}
     return {"center": center, "radius_km": radius_km, "summary": summary,
             "mills": [{"gid": m[0], "name_ar": m[1], "mill_type": m[2], "confidence": m[3], "gov": m[4], "lon": _f(m[5]), "lat": _f(m[6])} for m in mills],
             "underserved": [{"name_ar": c[0], "pop": c[1], "km": round(c[2], 1) if c[2] is not None else None, "lon": _f(c[4]), "lat": _f(c[5])} for c in under[:40]]}
+
+
+def mills_near(conn, center, radius_km=5.0):
+    rows = conn.execute("""select name_ar, gov, mill_type, confidence,
+          round((ST_Distance(geom, ST_SetSRID(ST_MakePoint(%s,%s),28191))/1000)::numeric,2)::float,
+          ST_X(ST_Transform(geom,4326)), ST_Y(ST_Transform(geom,4326))
+        from clean.olive_mills where ST_DWithin(geom, ST_SetSRID(ST_MakePoint(%s,%s),28191), %s)
+        order by 5""", (center["x"], center["y"], center["x"], center["y"], radius_km * 1000)).fetchall()
+    return [dict(zip(("name_ar", "gov", "mill_type", "confidence", "dist_km", "lon", "lat"), r)) for r in rows]

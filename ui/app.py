@@ -17,6 +17,7 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse, FileResponse, StreamingResponse
 from starlette.routing import Route, Mount
 import psycopg
+import re as _re
 from starlette.staticfiles import StaticFiles
 
 GOV = {"جنين": "Jenin", "طوباس": "Tubas", "الاغوار": "Tubas", "الأغوار": "Tubas", "نابلس": "Nablus"}
@@ -70,23 +71,77 @@ def find_comm(qn):
     hits = [(len(k), orig) for k, orig in _NAMES if k in q]
     return max(hits)[1] if hits else None
 
+_PL = []
+_STOP = set("""افضل مكان موقع لبناء بناء معصره معاصر جديد جديده انسب في من على هل ما هو اين اقترح لي مناسب مناسبه مواقع الزيتون زيتون انشاء لانشاء
+محافظه قريه بلده منطقه الافضل الانسب اي وين اريد بدي ابني ابنيها ممكن لو سمحت اعطيني ابحث عن حول قرب بالقرب عند داخل مع الى او و""".split())
+
+def _load_places():
+    if _PL:
+        return
+    with conn() as c:
+        rows = c.execute("""select communityname_arabic, ST_X(geom), ST_Y(geom), ST_X(ST_Transform(geom,4326)), ST_Y(ST_Transform(geom,4326)),
+                 governoratename_arabic, 'تجمع' from clean.communities where communityname_arabic is not null""").fetchall()
+        rows += c.execute("""select name, ST_X(geom), ST_Y(geom), ST_X(ST_Transform(geom,4326)), ST_Y(ST_Transform(geom,4326)), gov, 'OSM'
+                 from clean.osm_places where name ~ '[ء-ي]' and place in ('village','hamlet','town','suburb','neighbourhood','locality','city')""").fetchall()
+    seen = set()
+    for n, x, y, lo, la, g, src in rows:
+        n = (n or "").replace("\u200e", "").strip()
+        k = nz(n)
+        if len(k) < 3 or k in seen:
+            continue
+        seen.add(k)
+        _PL.append({"name": n, "key": k, "x": float(x), "y": float(y), "lon": float(lo), "lat": float(la),
+                    "gov_ar": {"Jenin": "جنين", "Tubas": "طوباس", "Nablus": "نابلس"}.get(g, g), "src": src})
+
+def resolve_place(qn):
+    """Longest place name (community or OSM place/neighbourhood) that appears as a whole word (optionally with a
+    one-letter prefix like ب/ل/و/في/ال) in the question. Never matches inside another word (e.g. صرة inside معصرة)."""
+    _load_places()
+    q = nz(qn)
+    best = None
+    for p in _PL:
+        for k in {p["key"], p["key"][2:] if p["key"].startswith("ال") else p["key"]}:
+            if len(k) < 3:
+                continue
+            if _re.search(r"(?<![ء-ي])(?:بال|وال|لل|ال|[بلوفك])?" + _re.escape(k) + r"(?![ء-ي])", q):
+                if not best or len(k) > best[0]:
+                    best = (len(k), p)
+    return best[1] if best else None
+
+def leftover_words(qn, extra=()):
+    toks = _re.findall(r"[ء-ي]+", nz(qn))
+    govs = {nz(k) for k in GOV}
+    return [t for t in toks if len(t) >= 3 and t not in _STOP and t not in govs and t not in extra]
+
 def run(q):
     qn0 = norm(q)
+    qz = nz(qn0)
     SITE_W = ("افضل موقع", "افضل مكان", "انسب موقع", "انسب مكان", "موقع جديد", "مواقع جديده", "مكان جديد", "بناء معصر", "انشاء معصر", "معصره جديده", "اقترح", "مواقع مقترحه", "مواقع مناسبه", "بناء معاصر")
-    if any(w in nz(qn0) for w in SITE_W):
+    g0 = gov_of(qn0)
+    is_site = any(w in qz for w in SITE_W)
+    near_kw = any(w in qz for w in ("قرب", "بالقرب", "حول", "قريه", "بلده", "حي "))
+    is_near = any(w in qz for w in ("معصر", "معاصر", "قرب", "حول", "اين"))
+    if is_site or (is_near and (not g0 or near_kw)):
         import siting
-        nm = find_comm(qn0)
-        if nm and nz(nm) in {nz(k) for k in GOV}:
-            nm = None
-        with conn() as c:
-            d = siting.site_advisor(c, place=nm, gov=None if nm else gov_of(qn0))
-        return {"kind": "siting", "tool": "site_advisor", "data": d}
-    if not gov_of(qn0) or any(w in qn0 for w in ("قرب", "بالقرب", "حول", "قريه", "قرية", "بلده", "بلدة")):
-        if any(w in nz(qn0) for w in ("معصر", "معاصر", "قرب", "حول", "اين")):
-            nm = find_comm(qn0)
-            if nm:
-                d = T.mills_near_community(nm, 5)
-                return {"kind": "table", "tool": "mills_near_community", "data": d, "note": "المعاصر ضمن 5 كم من: " + nm}
+        pl = resolve_place(qn0)
+        if pl and is_site and nz(pl["name"]) in {nz(k) for k in GOV}:
+            pl = None
+        if pl:
+            ctr = {"name": pl["name"], "gov_ar": pl["gov_ar"], "x": pl["x"], "y": pl["y"], "lon": pl["lon"], "lat": pl["lat"]}
+            with conn() as c:
+                if is_site:
+                    return {"kind": "siting", "tool": "site_advisor", "data": siting.site_advisor(c, place=pl["name"], center=ctr)}
+                rows = siting.mills_near(c, ctr, 5.0)
+            return {"kind": "table", "tool": "mills_near_place", "data": rows,
+                    "note": "المعاصر ضمن 5 كم من: %s (%s). %s" % (pl["name"], pl["gov_ar"] or "", "لا توجد معاصر في قاعدة البيانات ضمن هذا النطاق." if not rows else "")}
+        if is_site:
+            lw = leftover_words(qn0)
+            if lw and not g0:
+                return {"kind": "info", "tool": "site_advisor", "data": {"text": "لم أتعرف على المكان «%s» في قاعدة البيانات (التجمعات السكانية + أسماء الأحياء والقرى من OSM). جرّبي كتابة اسم البلدة أو القرية، أو ابحثي عنه من خانة البحث أعلى الخريطة." % " ".join(lw)}}
+            import siting as _s
+            with conn() as c:
+                d = _s.site_advisor(c, gov=g0)
+            return {"kind": "siting", "tool": "site_advisor", "data": d}
     r = route(q)
     g = gov_of(norm(q))
     if r == "docs":
@@ -334,7 +389,7 @@ async def ask_stream(request):
         if not ready:
             r["fallback"] = "النموذج المحلي غير مفعّل؛ هذا جواب بالكلمات المفتاحية."
         yield json.dumps({"type": "data", **json.loads(json.dumps(r, default=str, ensure_ascii=False))}, ensure_ascii=False) + "\n"
-        if ready and r.get("kind") != "error":
+        if ready and r.get("kind") not in ("error", "info"):
             try:
                 for t in llm.explain(q, r):
                     yield json.dumps({"type": "token", "t": t}, ensure_ascii=False) + "\n"
