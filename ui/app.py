@@ -243,13 +243,30 @@ async def stats(request):
 async def docs(request):
     return JSONResponse(json.loads(json.dumps(T.list_documents(), default=str)))
 
+async def llm_status(request):
+    import llm
+    return JSONResponse(llm.status())
+
 async def ask(request):
+    from starlette.concurrency import run_in_threadpool
+    import llm
     body = await request.json()
     q = (body.get("q") or "").strip()
     if not q:
         return JSONResponse({"error": "empty"}, status_code=400)
+    st = llm.status()
     try:
-        return JSONResponse(json.loads(json.dumps(run(q), default=str, ensure_ascii=False)))
+        if st["ollama"] and st["model_ready"] and body.get("mode", "llm") == "llm":
+            try:
+                r = await run_in_threadpool(llm.run, q)
+                return JSONResponse(json.loads(json.dumps(r, default=str, ensure_ascii=False)))
+            except Exception as e:
+                r = run(q)
+                r["fallback"] = "تعذر استخدام النموذج المحلي (%s)؛ أجبت بالطريقة البسيطة." % str(e)[:80]
+                return JSONResponse(json.loads(json.dumps(r, default=str, ensure_ascii=False)))
+        r = run(q)
+        r["fallback"] = "النموذج المحلي غير مفعّل؛ أجبت بالطريقة البسيطة (كلمات مفتاحية)."
+        return JSONResponse(json.loads(json.dumps(r, default=str, ensure_ascii=False)))
     except Exception as e:
         return JSONResponse({"kind": "error", "error": str(e)[:300]}, status_code=500)
 
@@ -259,6 +276,6 @@ async def index(request):
 app = Starlette(routes=[
     Route("/", index), Route("/api/ask", ask, methods=["POST"]), Route("/api/catalog", catalog),
     Route("/api/layer/{name}", layer), Route("/api/mills", mills), Route("/api/mill/{gid:int}", mill),
-    Route("/api/stats", stats), Route("/api/docs", docs),
+    Route("/api/stats", stats), Route("/api/llm", llm_status), Route("/api/docs", docs),
     Mount("/static", StaticFiles(directory=str(HERE / "static"))),
 ])
