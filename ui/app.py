@@ -72,6 +72,15 @@ def find_comm(qn):
 
 def run(q):
     qn0 = norm(q)
+    SITE_W = ("افضل موقع", "افضل مكان", "انسب موقع", "انسب مكان", "موقع جديد", "مواقع جديده", "مكان جديد", "بناء معصر", "انشاء معصر", "معصره جديده", "اقترح", "مواقع مقترحه", "مواقع مناسبه", "بناء معاصر")
+    if any(w in nz(qn0) for w in SITE_W):
+        import siting
+        nm = find_comm(qn0)
+        if nm and nz(nm) in {nz(k) for k in GOV}:
+            nm = None
+        with conn() as c:
+            d = siting.site_advisor(c, place=nm, gov=None if nm else gov_of(qn0))
+        return {"kind": "siting", "tool": "site_advisor", "data": d}
     if not gov_of(qn0) or any(w in qn0 for w in ("قرب", "بالقرب", "حول", "قريه", "قرية", "بلده", "بلدة")):
         if any(w in nz(qn0) for w in ("معصر", "معاصر", "قرب", "حول", "اين")):
             nm = find_comm(qn0)

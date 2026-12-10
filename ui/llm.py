@@ -102,6 +102,10 @@ EXPLAIN_SYS = """أنت مساعد لمشروع معاصر الزيتون في �
 
 def _facts(r):
     d = r.get("data")
+    if r.get("kind") == "siting":
+        sm = d["summary"]
+        c = [{k: x[k] for k in ("rank", "score", "d_mill_km", "underserved_5km", "underserved_pop", "dist_from_place_km") if k in x} for x in sm["candidates"][:4]]
+        return json.dumps({"النطاق": sm["scope"], "الحكم": sm["verdict"], "ملخص": sm["text"], "قرى_بعيدة": sm["underserved_top"][:5], "مواقع_مقترحة": c}, ensure_ascii=False)
     if r.get("kind") == "docs":
         return "\n".join("[%s] %s\n%s" % (x["n"], x["citation"], x["text"][:380]) for x in (d or {}).get("sources", [])[:3]) or "لا نتائج"
     return _compact(d)

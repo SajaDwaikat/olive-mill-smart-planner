@@ -73,3 +73,4 @@ table.t{border-collapse:collapse;width:100%;font-size:13px;background:#fff}table
 #pq{width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;box-shadow:0 1px 5px #0003}
 #pres{background:#fff;border-radius:10px;margin-top:4px;box-shadow:0 2px 8px #0004;overflow:hidden;display:none}
 #pres div{padding:7px 12px;cursor:pointer;font-size:13px;border-bottom:1px solid #eee}#pres div:hover{background:#eef2df}#pres small{color:#888}
+.cand-ic{background:#2e7d32;color:#fff;border:2px solid #fff;border-radius:50%;box-shadow:0 1px 5px #0009;text-align:center;font-weight:700;line-height:24px;font-size:14px}
