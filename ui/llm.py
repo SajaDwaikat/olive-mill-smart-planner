@@ -5,18 +5,15 @@ import json, os, inspect, time, urllib.request, urllib.error
 import olive_mcp_server as T
 
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
-MODEL = os.environ.get("OLIVE_LLM", "qwen3:4b")
-TOOLS = ["mills_in_governorate", "mills_near_community", "mills_near_point", "pcbs_population", "pcbs_olive_press_stats",
-         "mill_data_coverage", "mills_near_hazard", "service_gaps", "mill_service_area", "mill_environment_screening",
-         "best_new_mill_sites", "answer_with_sources", "terrain_at_point", "mill_terrain"]
+MODEL = os.environ.get("OLIVE_LLM", "qwen3.5:4b")
+TOOLS = ["mills_in_governorate", "mills_near_community", "pcbs_population", "mill_data_coverage", "mills_near_hazard",
+         "service_gaps", "best_new_mill_sites", "answer_with_sources", "mill_environment_screening"]
 
-SYSTEM = """أنت مساعد لمشروع المعاصر وسلسلة إمداد الزيتون في محافظات جنين وطوباس (والأغوار الشمالية) ونابلس في فلسطين.
-قواعد صارمة:
-1) اعتمد فقط على نتائج الأدوات. لا تخترع أسماء معاصر أو أرقاماً أو مواد قانونية.
-2) للأسئلة عن القوانين والتعليمات والشروط استخدم الأداة answer_with_sources وابحث أيضاً بصيغة إنجليزية إذا لزم، واذكر المصدر (اسم الوثيقة والمادة والصفحة) لكل معلومة.
-3) أجب بالعربية البسيطة وبإيجاز. إذا لم تجد جواباً في الأدوات فقل ذلك بوضوح.
-4) نبّه عند الحاجة: قاعدة المعاصر عينة جزئية (30 معصرة مقابل 116 في إحصاء PCBS 2019)، والمواقع المقترحة مرشّحة وليست مسحاً ميدانياً.
-5) أسماء المحافظات للأدوات بالإنجليزية: Jenin و Tubas و Nablus."""
+SYSTEM = """مساعد لمشروع معاصر الزيتون في جنين وطوباس ونابلس (فلسطين).
+- استخدم الأدوات دائماً، واعتمد على نتائجها فقط ولا تخترع أرقاماً أو أسماء.
+- للقوانين والشروط استخدم answer_with_sources واذكر المادة والوثيقة.
+- أجب بالعربية البسيطة في 5 جمل كحد أقصى. أسماء المحافظات للأدوات: Jenin, Tubas, Nablus.
+- تنبيه عند الحاجة: قاعدة المعاصر عينة جزئية (30 من 116)."""
 
 def _schema(fn):
     props, req = {}, []
@@ -26,7 +23,7 @@ def _schema(fn):
         props[n] = {"type": t}
         if p.default is inspect.Parameter.empty:
             req.append(n)
-    doc = (inspect.getdoc(fn) or "").strip().split("\n\n")[0].replace("\n", " ")[:400]
+    doc = (inspect.getdoc(fn) or "").strip().split("\n\n")[0].replace("\n", " ")[:130]
     return {"type": "function", "function": {"name": fn.__name__, "description": doc,
             "parameters": {"type": "object", "properties": props, "required": req}}}
 
@@ -51,7 +48,7 @@ def status():
 
 def _chat(messages, tools):
     body = {"model": MODEL, "messages": messages, "tools": tools, "stream": False, "think": False,
-            "options": {"temperature": 0.2, "num_ctx": 6144}}
+            "keep_alive": "30m", "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 380}}
     req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(body).encode("utf8"),
                                  headers={"Content-Type": "application/json"})
     return json.loads(urllib.request.urlopen(req, timeout=600).read().decode("utf8"))["message"]
@@ -60,17 +57,17 @@ def _compact(res):
     """What the model sees: no geometries, capped size."""
     if isinstance(res, dict) and "features" in res:
         rows = [f["properties"] for f in res["features"]]
-        res = {"count": len(rows), "items": rows[:15]}
+        res = {"count": len(rows), "items": rows[:8]}
     elif isinstance(res, list):
-        res = {"count": len(res), "items": res[:15]}
+        res = {"count": len(res), "items": res[:8]}
     s = json.dumps(res, ensure_ascii=False, default=str)
-    return s[:3500] + (" …(مقتطع)" if len(s) > 3500 else "")
+    return s[:1800] + (" …(مقتطع)" if len(s) > 1800 else "")
 
 def run(question):
     msgs = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": question}]
     tools = tool_specs()
     used, mapfc, sources = [], None, []
-    for _ in range(4):
+    for _ in range(3):
         m = _chat(msgs, tools)
         calls = m.get("tool_calls") or []
         if not calls:
@@ -90,8 +87,39 @@ def run(question):
                     mapfc = res
                 if name == "answer_with_sources":
                     sources += [{"n": s["n"], "citation": s["citation"], "superseded": s.get("superseded")} for s in res.get("sources", [])]
-                out = _compact(res)
+                if name == "answer_with_sources":
+                    out = "\n".join("[%s] %s\n%s" % (x["n"], x["citation"], x["text"][:380]) for x in res.get("sources", [])[:3]) or "لا نتائج"
+                else:
+                    out = _compact(res)
             except Exception as e:
                 out = "خطأ في الأداة: " + str(e)[:200]
             msgs.append({"role": "tool", "tool_name": name, "content": out})
     return {"kind": "llm", "text": "لم أستطع إكمال الجواب ضمن عدد المحاولات المسموح.", "tools": used, "map": mapfc, "sources": sources, "model": MODEL}
+
+
+EXPLAIN_SYS = """أنت مساعد لمشروع معاصر الزيتون في جنين وطوباس ونابلس. اكتب جواباً قصيراً بالعربية البسيطة (حتى 5 جمل)
+اعتماداً على النتائج المعطاة فقط، دون اختراع أرقام أو أسماء. للنصوص القانونية اذكر رقم المصدر [1] والمادة. إذا لم تكفِ النتائج فقل ذلك."""
+
+def _facts(r):
+    d = r.get("data")
+    if r.get("kind") == "docs":
+        return "\n".join("[%s] %s\n%s" % (x["n"], x["citation"], x["text"][:380]) for x in (d or {}).get("sources", [])[:3]) or "لا نتائج"
+    return _compact(d)
+
+def explain(question, r):
+    """Streams the local model's Arabic explanation of an already-computed tool result (token by token)."""
+    user = "السؤال: %s\nالأداة: %s\nالنتائج:\n%s" % (question, r.get("tool"), _facts(r))
+    body = {"model": MODEL, "stream": True, "think": False, "keep_alive": "30m",
+            "messages": [{"role": "system", "content": EXPLAIN_SYS}, {"role": "user", "content": user}],
+            "options": {"temperature": 0.2, "num_ctx": 3072, "num_predict": 260}}
+    req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(body).encode("utf8"), headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=600) as resp:
+        for line in resp:
+            if not line.strip():
+                continue
+            j = json.loads(line)
+            t = (j.get("message") or {}).get("content", "")
+            if t:
+                yield t
+            if j.get("done"):
+                break

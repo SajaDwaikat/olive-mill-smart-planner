@@ -116,8 +116,15 @@ $('#dform').onsubmit=async e=>{e.preventDefault();const q=$('#dq').value.trim();
 const log=$('#log');let ans=L.layerGroup().addTo(map);
 function add(cls,html){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function table(rows){if(!rows||!rows.length)return'<i>لا نتائج.</i>';const ks=Object.keys(rows[0]).filter(k=>typeof rows[0][k]!=='object'&&!['gid','mill_gid'].includes(k));return`<table class="t"><tr>${ks.map(k=>`<th>${esc(LBL[k]||k)}</th>`).join('')}</tr>${rows.slice(0,25).map(r=>`<tr>${ks.map(k=>`<td>${esc(tv(r[k]))}</td>`).join('')}</tr>`).join('')}</table>`}
-async function ask(q){add('u',esc(q));const w=add('b','جارٍ التفكير… (النموذج المحلي قد يحتاج دقيقة)');
- try{const r=await (await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})})).json();ans.clearLayers();let h='';
+async function streamAsk(q){const resp=await fetch('/api/ask_stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});
+ const rdr=resp.body.getReader(),dec=new TextDecoder();let buf='';
+ async function next(){while(true){const i=buf.indexOf('\n');if(i>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(l.trim())return JSON.parse(l);continue}
+  const {value,done}=await rdr.read();if(done)return null;buf+=dec.decode(value,{stream:true})}}
+ const first=await next();
+ return {first,pump:async w=>{let box=null,txt='';while(true){const e=await next();if(!e||e.type==='done')break;
+  if(e.type==='token'){if(!box){box=document.createElement('div');box.className='src';box.style.whiteSpace='pre-wrap';box.style.color='#222';box.style.fontSize='14px';w.insertBefore(box,w.firstChild);box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'}txt+=e.t;box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'+esc(txt);log.scrollTop=log.scrollHeight}}}}}
+async function ask(q){add('u',esc(q));const w=add('b','جارٍ البحث في البيانات…');
+ try{const rd=await streamAsk(q);const r=rd.first;ans.clearLayers();let h='';
   const draw=(fc,color)=>{const g=L.geoJSON(fc,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:color,fillOpacity:.95}),style:()=>({color:color,weight:2,fillOpacity:.3}),onEachFeature:(f,l)=>l.bindPopup(popupHtml('olive_mills',f.properties))}).addTo(ans);if(g.getBounds().isValid()){go('mapPage');map.fitBounds(g.getBounds().pad(.15))}};
   if(r.kind==='map'){const n=(r.data.features||[]).length;h=`وجدت <b>${n}</b> معصرة وعرضتها على الخريطة.<div class="warn">قاعدة المعاصر عينة جزئية (30 من 116 في PCBS 2019).</div>`;if(n)draw(r.data,'#b8860b')}
   else if(r.kind==='table'){let d=r.data;if(d&&d.features){draw(d,'#c0392b');h=`عُرضت ${d.features.length} نتيجة على الخريطة.`;d=d.features.map(f=>f.properties)}else if(d&&!Array.isArray(d))d=[d];
@@ -127,7 +134,7 @@ async function ask(q){add('u',esc(q));const w=add('b','جارٍ التفكير�
    w.innerHTML=h+`<div class="src">النموذج المحلي: ${esc(r.model)} · الأدوات: ${esc((r.tools||[]).join('، ')||'—')}</div>`;log.scrollTop=log.scrollHeight;return}
   else if(r.kind==='docs')h=docsHtml(r.data);else h='خطأ: '+esc(r.error||'');
   if(r.fallback)h+=`<div class="warn">${esc(r.fallback)}</div>`;
-  w.innerHTML=h+`<div class="src">الأداة: ${esc(r.tool||'')}</div>`}catch(e){w.innerHTML='تعذر الاتصال بالخادم'}}
+  w.innerHTML=h+`<div class="src">الأداة: ${esc(r.tool||'')}</div>`;await rd.pump(w)}catch(e){w.innerHTML='تعذر الاتصال بالخادم'}}
 $('#form').onsubmit=e=>{e.preventDefault();const i=$('#q');if(i.value.trim()){ask(i.value.trim());i.value=''}};
 ['أين معاصر جنين؟','معاصر طوباس','أين معاصر نابلس؟','المعاصر قرب قرية برقين','القرى البعيدة عن أي معصرة في نابلس','أفضل مواقع لمعصرة جديدة في جنين','أفضل مواقع لمعصرة جديدة في نابلس','معاصر قريبة من الينابيع','ما شروط ترخيص معصرة الزيتون؟','تغطية بيانات المعاصر'].forEach(t=>{const s=document.createElement('span');s.textContent=t;s.onclick=()=>ask(t);$('#ex').appendChild(s)});
 const setChat=on=>{$('#chat').classList.toggle('on',on);$('#fab').textContent=on?'×':'💬';try{localStorage.setItem('chatOpen',on?'1':'0')}catch(e){}};

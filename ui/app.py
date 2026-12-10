@@ -14,7 +14,7 @@ if envf.exists():
             os.environ.setdefault(k.strip(), v.strip().strip('"'))
 import olive_mcp_server as T
 from starlette.applications import Starlette
-from starlette.responses import JSONResponse, FileResponse
+from starlette.responses import JSONResponse, FileResponse, StreamingResponse
 from starlette.routing import Route, Mount
 import psycopg
 from starlette.staticfiles import StaticFiles
@@ -270,11 +270,37 @@ async def ask(request):
     except Exception as e:
         return JSONResponse({"kind": "error", "error": str(e)[:300]}, status_code=500)
 
+async def ask_stream(request):
+    import llm
+    body = await request.json()
+    q = (body.get("q") or "").strip()
+    if not q:
+        return JSONResponse({"error": "empty"}, status_code=400)
+    def gen():
+        try:
+            r = run(q)
+        except Exception as e:
+            yield json.dumps({"type": "data", "kind": "error", "error": str(e)[:300]}, ensure_ascii=False) + "\n"
+            return
+        st = llm.status()
+        ready = st["ollama"] and st["model_ready"]
+        if not ready:
+            r["fallback"] = "النموذج المحلي غير مفعّل؛ هذا جواب بالكلمات المفتاحية."
+        yield json.dumps({"type": "data", **json.loads(json.dumps(r, default=str, ensure_ascii=False))}, ensure_ascii=False) + "\n"
+        if ready and r.get("kind") != "error":
+            try:
+                for t in llm.explain(q, r):
+                    yield json.dumps({"type": "token", "t": t}, ensure_ascii=False) + "\n"
+            except Exception as e:
+                yield json.dumps({"type": "token", "t": "\n(تعذر إكمال شرح النموذج المحلي)"}, ensure_ascii=False) + "\n"
+        yield json.dumps({"type": "done"}) + "\n"
+    return StreamingResponse(gen(), media_type="application/x-ndjson")
+
 async def index(request):
     return FileResponse(HERE / "static" / "index.html")
 
 app = Starlette(routes=[
-    Route("/", index), Route("/api/ask", ask, methods=["POST"]), Route("/api/catalog", catalog),
+    Route("/", index), Route("/api/ask", ask, methods=["POST"]), Route("/api/ask_stream", ask_stream, methods=["POST"]), Route("/api/catalog", catalog),
     Route("/api/layer/{name}", layer), Route("/api/mills", mills), Route("/api/mill/{gid:int}", mill),
     Route("/api/stats", stats), Route("/api/llm", llm_status), Route("/api/docs", docs),
     Mount("/static", StaticFiles(directory=str(HERE / "static"))),
