@@ -193,7 +193,7 @@ def by_tool(spec, q):
     if t == "place_info" and pl:
         return place_info(pl)
     if t == "docs":
-        return {"kind": "docs", "tool": "answer_with_sources", "data": T.answer_with_sources(spec.get("query") or q, 5)}
+        return _docs(spec.get("query") or q, 5)
     return {"kind": "info", "tool": "none", "data": {"text": "ما عندي بيانات تجيب عن هذا السؤال. " + CAPS}}
 
 _AR_DIG = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
@@ -218,7 +218,42 @@ def _ctx_of(ctr, mode, radius):
     return {"name": ctr["name"], "gov_ar": ctr.get("gov_ar"), "x": ctr["x"], "y": ctr["y"], "lon": ctr["lon"], "lat": ctr["lat"], "mode": mode, "radius": radius}
 
 
+OUTSIDE = ("القدس", "رام الله", "رامالله", "البيره", "الخليل", "بيت لحم", "اريحا", "قلقيليه", "طولكرم", "سلفيت", "غزه", "رفح", "خان يونس", "دير البلح", "بيت جالا", "يطا", "دورا", "حلحول")
+PEN_W = ("غرام", "عقوب", "جزاء", "مخالف")
+
+
+def _docs(q, n=5):
+    qz = nz(norm(q))
+    qq = q
+    pen = any(w in qz for w in PEN_W)
+    if pen:
+        qq = q + " غرامة عقوبة مخالفة معصرة قانون الزراعة"
+    a = T.answer_with_sources(qq, n)
+    r = {"kind": "docs", "tool": "answer_with_sources", "data": a}
+    if pen:
+        r["note"] = ("العقوبات منصوص عليها بقانون الزراعة رقم 2 لسنة 2003 (المواد 78 – 80: حبس وغرامة بحسب الفصل المخالَف) "
+                     "وبتعليمات المعاصر. النصوص تربط العقوبة بفصول معينة، فلا أستطيع الجزم بالمبلغ المحدد لمخالفة معصرة بدون ترخيص دون مطابقة الفصل؛ راجعي نص المادة المرفق.")
+    elif a.get("confidence") in ("low", "none"):
+        r["note"] = "لم أجد في الوثائق المفهرسة نصًا صريحًا يجيب عن هذا السؤال؛ المقاطع المرفقة هي الأقرب فقط."
+    elif any(w in qz for w in ("ارتفاع", "طوابق")):
+        r["note"] = "الارتفاع وعدد الطوابق في نظام الأبنية (قرار 1/2016) يعتمد على فئة الأرض ومساحة القطعة، وليس رقمًا واحدًا؛ راجعي الجدول في المادة المرفقة."
+    return r
+
+
 def run(q, ctx=None, point=None):
+    qz = nz(norm(q))
+    if not point and any(nz(o) in qz for o in OUTSIDE) and not any(nz(k) in qz for k in ("جنين", "طوباس", "نابلس")):
+        return {"kind": "info", "tool": "none", "data": {"text": "هذا المكان خارج منطقة الدراسة. بيانات المشروع تغطي محافظات جنين وطوباس (مع الأغوار الشمالية) ونابلس فقط، فما عندي معاصر أو تحليل له."}}
+    if any(w in qz for w in ("كم عدد", "كم معصر", "عدد المعاصر")) and ("معصر" in qz or "معاصر" in qz) and not any(w in qz for w in ("قرب", "ضمن", "حول", "سكان")):
+        cov = T.mill_data_coverage()
+        t = "، ".join("%s: %s معصرة في قاعدة البيانات من أصل %s حسب PCBS" % ({"Jenin+Tubas": "جنين وطوباس", "Nablus": "نابلس"}.get(c["area"], c["area"]), c["in_db"], c["pcbs_total"]) for c in cov)
+        return {"kind": "info", "tool": "mill_data_coverage", "data": {"text": "عدد المعاصر — " + t + ". العدد في القاعدة أقل من الإحصاء الرسمي لأن البيانات المكانية غير مكتملة؛ لذلك قد يبالغ التحليل بالنقص."}, "table": cov}
+    if "تخزين" in qz and any(w in qz for w in ("احسن", "افضل", "اين", "قريه", "مكان")) and not any(w in qz for w in ("كيف", "شروط", "يجب")):
+        return {"kind": "info", "tool": "none", "data": {"text": "ما عندي بيانات عن مواقع تخزين الزيت أو سعات المخازن، فما بقدر أرشّح قرية للتخزين. المتوفر: مواقع المعاصر، التجمعات، ملاءمة المواقع، وتعليمات المعاصر (مثل شروط التخزين: اسأليني «كيف يجب تخزين الزيت؟»)."}}
+    return _run(q, ctx, point)
+
+
+def _run(q, ctx=None, point=None):
     qn0 = norm(q)
     qz = nz(qn0)
     rad = _radius(qn0)
@@ -279,8 +314,7 @@ def run(q, ctx=None, point=None):
                 pass
         r = "docs"
     if r == "docs":
-        a = T.answer_with_sources(q, 5)
-        return {"kind": "docs", "tool": "answer_with_sources", "data": a}
+        return _docs(q, 5)
     if r == "gaps":
         return {"kind": "table", "tool": "service_gaps", "data": T.service_gaps(g, "gap_over_10km", 20),
                 "note": "قرى لا توجد معصرة ضمن 10 كم منها (حسب قاعدة البيانات الحالية، وهي عينة ناقصة)."}
