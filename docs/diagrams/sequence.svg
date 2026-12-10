@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1840" height="1370" viewBox="0 0 1840 1370">
+<rect width="1840" height="1370" fill="#ffffff"/>
+<text x="920.0" y="40.0" font-family="Tahoma, Arial" font-size="26" fill="#1b3a2a" text-anchor="middle" font-weight="bold">مخطط التسلسل (Sequence): من السؤال إلى الجواب</text>
+<rect x="1600.0" y="70.0" width="200" height="70" rx="10" fill="#e8eaf6" stroke="#3949ab" stroke-width="2"/>
+<text x="1700" y="110.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">المستخدم</text>
+<polyline points="1700,140 1700,1340" fill="none" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
+<rect x="1340.0" y="70.0" width="200" height="70" rx="10" fill="#e8eaf6" stroke="#3949ab" stroke-width="2"/>
+<text x="1440" y="110.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">الواجهة (المتصفح)</text>
+<polyline points="1440,140 1440,1340" fill="none" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
+<rect x="1080.0" y="70.0" width="200" height="70" rx="10" fill="#e8eaf6" stroke="#3949ab" stroke-width="2"/>
+<text x="1180" y="99.39999999999999" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">تطبيق الويب</text>
+<text x="1180" y="121.79999999999998" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">app.py</text>
+<polyline points="1180,140 1180,1340" fill="none" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
+<rect x="820.0" y="70.0" width="200" height="70" rx="10" fill="#e8eaf6" stroke="#3949ab" stroke-width="2"/>
+<text x="920" y="99.39999999999999" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">النموذج المحلي</text>
+<text x="920" y="121.79999999999998" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Ollama</text>
+<polyline points="920,140 920,1340" fill="none" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
+<rect x="560.0" y="70.0" width="200" height="70" rx="10" fill="#e8eaf6" stroke="#3949ab" stroke-width="2"/>
+<text x="660" y="99.39999999999999" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">جسر MCP</text>
+<text x="660" y="121.79999999999998" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">mcp_bridge</text>
+<polyline points="660,140 660,1340" fill="none" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
+<rect x="300.0" y="70.0" width="200" height="70" rx="10" fill="#e8eaf6" stroke="#3949ab" stroke-width="2"/>
+<text x="400" y="99.39999999999999" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">خادم MCP</text>
+<text x="400" y="121.79999999999998" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">(21 أداة)</text>
+<polyline points="400,140 400,1340" fill="none" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
+<rect x="40.0" y="70.0" width="200" height="70" rx="10" fill="#e8eaf6" stroke="#3949ab" stroke-width="2"/>
+<text x="140" y="99.39999999999999" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">قاعدة البيانات</text>
+<text x="140" y="121.79999999999998" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">PostGIS</text>
+<polyline points="140,140 140,1340" fill="none" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
+<polyline points="1700,190 1448,190" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="1448.0,190.0 1460.0,196.0 1460.0,184.0" fill="#37474f"/>
+<text x="1570.0" y="182.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">يكتب سؤالاً، أو يضغط نقطة على الخريطة</text>
+<polyline points="1440,246 1188,246" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="1188.0,246.0 1200.0,252.0 1200.0,240.0" fill="#37474f"/>
+<text x="1310.0" y="238.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">POST /api/ask_stream  {q, ctx, point}</text>
+<polyline points="1180,302 1250,302 1250,338 1184,338" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="1184.0,338.0 1196.0,344.0 1196.0,332.0" fill="#37474f"/>
+<text x="1160" y="294.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="end">فحص خارج التغطية وتحديد المكان والتوجيه بالكلمات المفتاحية</text>
+<rect x="60" y="364" width="1720" height="44" rx="8" fill="#fff8e1" stroke="#f9a825" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="920" y="388.0" font-family="Tahoma, Arial" font-size="14" fill="#5d4037" text-anchor="middle">إذا لم تحدد الكلمات المفتاحية الأداة، والنموذج المحلي متاح</text>
+<polyline points="1180,434 928,434" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="928.0,434.0 940.0,440.0 940.0,428.0" fill="#37474f"/>
+<text x="1050.0" y="426.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">classify(q)  تصنيف السؤال</text>
+<polyline points="920,490 1172,490" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="1172.0,490.0 1160.0,484.0 1160.0,496.0" fill="#37474f"/>
+<text x="1050.0" y="482.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">رقم الأداة 1-9</text>
+<polyline points="1180,546 668,546" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="668.0,546.0 680.0,552.0 680.0,540.0" fill="#37474f"/>
+<text x="920.0" y="538.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">call(tool, args)</text>
+<polyline points="660,602 408,602" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="408.0,602.0 420.0,608.0 420.0,596.0" fill="#37474f"/>
+<text x="530.0" y="594.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">طلب tools/call عبر MCP (stdio)</text>
+<polyline points="400,658 148,658" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="148.0,658.0 160.0,664.0 160.0,652.0" fill="#37474f"/>
+<text x="270.0" y="650.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">SQL للقراءة فقط (دور olive_ro)</text>
+<polyline points="140,714 392,714" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="392.0,714.0 380.0,708.0 380.0,720.0" fill="#37474f"/>
+<text x="270.0" y="706.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">صفوف / جيومتري</text>
+<rect x="60" y="762" width="1720" height="44" rx="8" fill="#fff8e1" stroke="#f9a825" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="920" y="786.0" font-family="Tahoma, Arial" font-size="14" fill="#5d4037" text-anchor="middle">للأسئلة القانونية: بحث RAG في فهرس الوثائق، ثم مقاطع مع استشهاد (المادة والصفحة) وتقدير الثقة</text>
+<polyline points="400,832 652,832" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="652.0,832.0 640.0,826.0 640.0,838.0" fill="#37474f"/>
+<text x="530.0" y="824.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">نتيجة JSON</text>
+<polyline points="660,888 1172,888" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="1172.0,888.0 1160.0,882.0 1160.0,894.0" fill="#37474f"/>
+<text x="920.0" y="880.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">النتيجة</text>
+<polyline points="1180,944 1432,944" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="1432.0,944.0 1420.0,938.0 1420.0,950.0" fill="#37474f"/>
+<text x="1310.0" y="936.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">حدث data: جدول أو خريطة أو نص + ctx + ملاحظة</text>
+<polyline points="1440,1000 1692,1000" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="1692.0,1000.0 1680.0,994.0 1680.0,1006.0" fill="#37474f"/>
+<text x="1570.0" y="992.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">يعرض الجدول والخريطة فوراً</text>
+<polyline points="1180,1056 928,1056" fill="none" stroke="#37474f" stroke-width="2"/>
+<polygon points="928.0,1056.0 940.0,1062.0 940.0,1050.0" fill="#37474f"/>
+<text x="1050.0" y="1048.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">explain(q, النتيجة)  شرح بالعربية</text>
+<polyline points="920,1112 1172,1112" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="1172.0,1112.0 1160.0,1106.0 1160.0,1118.0" fill="#37474f"/>
+<text x="1050.0" y="1104.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">نص الشرح تدريجياً (tokens)</text>
+<polyline points="1180,1168 1432,1168" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="1432.0,1168.0 1420.0,1162.0 1420.0,1174.0" fill="#37474f"/>
+<text x="1310.0" y="1160.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">أحداث token ثم done (بث)</text>
+<polyline points="1440,1224 1692,1224" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
+<polygon points="1692.0,1224.0 1680.0,1218.0 1680.0,1230.0" fill="#37474f"/>
+<text x="1570.0" y="1216.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">يظهر الشرح مع المصادر</text>
+<rect x="60" y="1272" width="1720" height="44" rx="8" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="920" y="1296.0" font-family="Tahoma, Arial" font-size="14" fill="#5d4037" text-anchor="middle">متابعة السؤال: الواجهة ترسل ctx المحفوظ (المكان والنطاق) مثل «خليها 800 متر»، فيُعاد التحليل بنفس الموقع</text>
+</svg>
