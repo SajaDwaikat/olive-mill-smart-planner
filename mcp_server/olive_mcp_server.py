@@ -436,5 +436,47 @@ def map_layer(layer: str, gov: str | None = None, limit: int = 200) -> dict:
     return fc(q(sql + " limit %s", p + [limit]))
 
 
+# ---- siting tools (logic lives in ui/siting.py; read-only connection) ----
+sys.path.insert(0, str(HERE.parent / "ui"))
+import siting  # noqa: E402
+
+
+def _ro():
+    c = psycopg.connect(DSN, autocommit=True)
+    c.read_only = True
+    return c
+
+
+def _center(place, x, y, lon, lat):
+    if x is None or y is None:
+        return None
+    return {"name": place or "الموقع", "x": float(x), "y": float(y), "lon": lon, "lat": lat}
+
+
+@mcp.tool()
+def site_advisor(gov: str | None = None, place: str | None = None, x: float | None = None, y: float | None = None,
+                 lon: float | None = None, lat: float | None = None, radius_km: float = 5.0) -> dict:
+    """Is the area (village circle given by place + x,y in EPSG:28191, or a governorate, or all) already served by olive mills?
+    Returns verdict, mills, underserved communities, up to 5 suggested new mill sites (from site_suitability) and gap area."""
+    g = gov_of(gov) if gov else None
+    with _ro() as c:
+        return siting.site_advisor(c, place=place, gov=g, radius_km=min(max(radius_km, 1), 15), center=_center(place, x, y, lon, lat))
+
+
+@mcp.tool()
+def mills_near_place(x: float, y: float, radius_km: float = 5.0) -> list:
+    """Olive mills within radius_km of a point given in EPSG:28191 (x,y), nearest first, with distance in km."""
+    with _ro() as c:
+        return siting.mills_near(c, {"x": float(x), "y": float(y)}, min(max(radius_km, 0.5), 20))
+
+
+@mcp.tool()
+def community_access(name: str) -> dict:
+    """Population, nearest mill and mills within 5/10 km for a community (Arabic name); empty if not analysed."""
+    rows = q("select pop, nearest_mill_name, nearest_mill_km::float nearest_mill_km, mills_5km, mills_10km, access_class "
+             "from analysis.community_mill_access where name_ar=%s limit 1", (name,))
+    return rows[0] if rows else {}
+
+
 if __name__ == "__main__":
     mcp.run()

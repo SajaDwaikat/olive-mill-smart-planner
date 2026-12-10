@@ -2,7 +2,8 @@
 The model decides which read-only tool to call; the tools are the same ones the MCP server exposes.
 """
 import json, os, inspect, time, urllib.request, urllib.error
-import olive_mcp_server as T
+import olive_mcp_server as S   # only to read tool signatures; calls go through MCP
+from mcp_bridge import T
 
 OLLAMA = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 MODEL = os.environ.get("OLIVE_LLM", "qwen3.5:4b")
@@ -28,7 +29,7 @@ def _schema(fn):
             "parameters": {"type": "object", "properties": props, "required": req}}}
 
 def tool_specs():
-    return [_schema(getattr(T, n)) for n in TOOLS if hasattr(T, n)]
+    return [_schema(getattr(S, n)) for n in TOOLS if hasattr(S, n)]
 
 _st = {"t": 0, "v": None}
 def status():

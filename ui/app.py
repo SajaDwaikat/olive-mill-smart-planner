@@ -12,7 +12,23 @@ if envf.exists():
         if "=" in l and not l.startswith("#"):
             k, v = l.split("=", 1)
             os.environ.setdefault(k.strip(), v.strip().strip('"'))
-import olive_mcp_server as T
+import olive_mcp_server  # noqa: F401 (db helpers/signatures)
+from mcp_bridge import T   # every tool call goes through the real MCP protocol
+
+
+class _SitingMCP:
+    """Same interface as ui/siting.py, but every call goes through the MCP server (tools/call)."""
+    def site_advisor(self, c=None, place=None, gov=None, radius_km=5.0, top=5, center=None):
+        kw = {"gov": gov, "place": place, "radius_km": radius_km}
+        if center:
+            kw.update(x=center["x"], y=center["y"], lon=center.get("lon"), lat=center.get("lat"), place=center.get("name") or place)
+        return T.site_advisor(**kw)
+
+    def mills_near(self, c, center, radius_km=5.0):
+        return T.mills_near_place(x=center["x"], y=center["y"], radius_km=radius_km)
+
+
+siting = _SitingMCP()
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse, FileResponse, StreamingResponse
 from starlette.routing import Route, Mount
@@ -72,7 +88,7 @@ def find_comm(qn):
     return max(hits)[1] if hits else None
 
 _PL = []
-_STOP = set("""افضل مكان موقع لبناء بناء معصره معاصر جديد جديده انسب في من على هل ما هو اين اقترح لي مناسب مناسبه مواقع الزيتون زيتون انشاء لانشاء
+_STOP = set("""القري قري البعيده بعيده البعيدة اي افضل مكان موقع لبناء بناء معصره معاصر جديد جديده انسب في من على هل ما هو اين اقترح لي مناسب مناسبه مواقع الزيتون زيتون انشاء لانشاء
 محافظه قريه بلده منطقه الافضل الانسب اي وين اريد بدي ابني ابنيها ممكن لو سمحت اعطيني ابحث عن حول قرب بالقرب عند داخل مع الى او و""".split())
 
 def _load_places():
@@ -117,11 +133,11 @@ CAPS = ("أقدر أجاوب عن: معاصر أي محافظة أو قرية، 
         "معاصر قرب الينابيع أو المحميات أو الأودية، السكان، تغطية بيانات المعاصر، ومعلومات عن أي قرية، وقوانين وتعليمات المعاصر مع المصدر.")
 
 def place_info(pl):
-    import siting
+    pass
     ctr = {"x": pl["x"], "y": pl["y"]}
-    with conn() as c:
-        a = c.execute("select pop, nearest_mill_name, nearest_mill_km::float, mills_5km, mills_10km, access_class from analysis.community_mill_access where name_ar=%s limit 1", (pl["name"],)).fetchone()
-        rows = siting.mills_near(c, ctr, 5.0)
+    a = T.community_access(name=pl["name"])
+    a = (a["pop"], a["nearest_mill_name"], a["nearest_mill_km"], a["mills_5km"], a["mills_10km"], a["access_class"]) if a else None
+    rows = siting.mills_near(None, ctr, 5.0)
     d = {"name_ar": pl["name"], "gov": pl["gov_ar"], "lon": pl["lon"], "lat": pl["lat"]}
     if a:
         d.update({"pop": a[0], "nearest_mill_name": a[1], "nearest_mill_km": a[2], "mills_5km": a[3], "mills_10km": a[4], "access_class": a[5]})
@@ -132,7 +148,7 @@ def place_info(pl):
 
 def by_tool(spec, q):
     """Dispatch a tool chosen by the local LLM classifier."""
-    import siting
+    pass
     t = (spec or {}).get("tool")
     gov = spec.get("gov") if spec.get("gov") in ("Jenin", "Tubas", "Nablus") else gov_of(norm(q))
     pl = resolve_place(spec["place"]) if spec.get("place") else None
@@ -172,7 +188,7 @@ def run(q):
     near_kw = any(w in qz for w in ("قرب", "بالقرب", "حول", "قريه", "بلده", "حي "))
     is_near = any(w in qz for w in ("معصر", "معاصر", "قرب", "حول", "اين"))
     if is_site or (is_near and (not g0 or near_kw)):
-        import siting
+        pass
         pl = resolve_place(qn0)
         if pl and is_site and nz(pl["name"]) in {nz(k) for k in GOV}:
             pl = None
