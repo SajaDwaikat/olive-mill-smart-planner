@@ -1,0 +1,24 @@
+# secrets
+.env
+.env.*
+!.env.example
+# python / logs / backups
+__pycache__/
+*.pyc
+*.log
+*.bak_*
+mcp_server/libs/
+# large or third-party data (kept on the local machine, see README)
+dem/
+climate/
+data/
+*.tif
+*.zip
+*.pbf
+*.7z
+olive_osm_*.gpkg
+rag_docs/*.pdf
+rag_docs/*.docx
+# QGIS temp
+*.qgz~
+*.qgd
