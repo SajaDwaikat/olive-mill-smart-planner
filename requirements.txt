@@ -2,3 +2,6 @@ mcp>=2
 psycopg[binary]>=3
 pypdf
 # GDAL/OGR (osgeo) comes with QGIS
+
+uvicorn
+starlette

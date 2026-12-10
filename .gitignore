@@ -24,3 +24,5 @@ rag_docs/*.docx
 *.qgd
 
 ui/server.log
+
+backup/
