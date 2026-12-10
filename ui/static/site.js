@@ -145,7 +145,7 @@ async function ask(q){add('u',esc(q));const w=add('b','جارٍ البحث في 
   if(r.fallback)h+=`<div class="warn">${esc(r.fallback)}</div>`;
   w.innerHTML=h+`<div class="src">الأداة: ${esc(r.tool||'')}</div>`;await rd.pump(w)}catch(e){w.innerHTML='تعذر الاتصال بالخادم'}}
 $('#form').onsubmit=e=>{e.preventDefault();const i=$('#q');if(i.value.trim()){ask(i.value.trim());i.value=''}};
-['أين معاصر جنين؟','معاصر طوباس','أين معاصر نابلس؟','المعاصر قرب قرية برقين','القرى البعيدة عن أي معصرة في نابلس','أفضل مكان لبناء معصرة في طوباس','أفضل مكان لبناء معصرة في سيلة الظهر','أفضل مواقع لمعصرة جديدة في نابلس','معاصر قريبة من الينابيع','ما شروط ترخيص معصرة الزيتون؟','تغطية بيانات المعاصر'].forEach(t=>{const s=document.createElement('span');s.textContent=t;s.onclick=()=>ask(t);$('#ex').appendChild(s)});
+['أين معاصر جنين؟','أفضل مكان لبناء معصرة في طوباس','هل تكفي المعاصر الحالية في نابلس؟','القرى البعيدة عن أي معصرة','معاصر قريبة من الينابيع','ما شروط ترخيص معصرة الزيتون؟','تغطية بيانات المعاصر'].forEach(t=>{const s=document.createElement('span');s.textContent=t;s.onclick=()=>ask(t);$('#ex').appendChild(s)});
 const setChat=on=>{$('#chat').classList.toggle('on',on);$('#fab').textContent=on?'×':'💬';try{localStorage.setItem('chatOpen',on?'1':'0')}catch(e){}};
 $('#fab').onclick=()=>setChat(!$('#chat').classList.contains('on'));$('#cx').onclick=()=>setChat(false);
 try{if(localStorage.getItem('chatOpen')==='1')setChat(true)}catch(e){}

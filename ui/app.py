@@ -53,7 +53,7 @@ def route(q):
         return "near"
     if any(w in qn for w in ("معصر", "معاصر", "مواقع", "اين", "أين")):
         return "mills"
-    return "docs"
+    return "unknown"
 
 _NAMES = []
 def nz(s):
@@ -113,10 +113,58 @@ def leftover_words(qn, extra=()):
     govs = {nz(k) for k in GOV}
     return [t for t in toks if len(t) >= 3 and t not in _STOP and t not in govs and t not in extra]
 
+CAPS = ("أقدر أجاوب عن: معاصر أي محافظة أو قرية، القرى البعيدة عن المعاصر، أفضل مكان لبناء معصرة (ومدى كفاية المعاصر الحالية)، "
+        "معاصر قرب الينابيع أو المحميات أو الأودية، السكان، تغطية بيانات المعاصر، ومعلومات عن أي قرية، وقوانين وتعليمات المعاصر مع المصدر.")
+
+def place_info(pl):
+    import siting
+    ctr = {"x": pl["x"], "y": pl["y"]}
+    with conn() as c:
+        a = c.execute("select pop, nearest_mill_name, nearest_mill_km::float, mills_5km, mills_10km, access_class from analysis.community_mill_access where name_ar=%s limit 1", (pl["name"],)).fetchone()
+        rows = siting.mills_near(c, ctr, 5.0)
+    d = {"name_ar": pl["name"], "gov": pl["gov_ar"], "lon": pl["lon"], "lat": pl["lat"]}
+    if a:
+        d.update({"pop": a[0], "nearest_mill_name": a[1], "nearest_mill_km": a[2], "mills_5km": a[3], "mills_10km": a[4], "access_class": a[5]})
+    else:
+        d["mills_5km"] = len(rows)
+    note = "معاصر ضمن 5 كم: " + ("، ".join("%s (%s كم)" % (r["name_ar"], r["dist_km"]) for r in rows) if rows else "لا يوجد في قاعدة البيانات")
+    return {"kind": "table", "tool": "place_info", "data": [d], "note": note}
+
+def by_tool(spec, q):
+    """Dispatch a tool chosen by the local LLM classifier."""
+    import siting
+    t = (spec or {}).get("tool")
+    gov = spec.get("gov") if spec.get("gov") in ("Jenin", "Tubas", "Nablus") else None
+    pl = resolve_place(spec["place"]) if spec.get("place") else None
+    if t == "mills_gov":
+        return {"kind": "map", "tool": "mills_in_governorate" if gov else "map_layer", "data": T.mills_in_governorate(gov) if gov else T.map_layer("olive_mills", None, 500)}
+    if t == "mills_near_place" and pl:
+        with conn() as c:
+            rows = siting.mills_near(c, pl, 5.0)
+        return {"kind": "table", "tool": "mills_near_place", "data": rows, "note": "المعاصر ضمن 5 كم من: %s" % pl["name"]}
+    if t == "site_advice":
+        with conn() as c:
+            d = siting.site_advisor(c, place=pl["name"], center=pl) if pl else siting.site_advisor(c, gov=gov)
+        return {"kind": "siting", "tool": "site_advisor", "data": d}
+    if t == "service_gaps":
+        return {"kind": "table", "tool": "service_gaps", "data": T.service_gaps(gov, "gap_over_10km", 20), "note": "قرى لا توجد معصرة ضمن 10 كم منها."}
+    if t == "hazard":
+        k = spec.get("kind") if spec.get("kind") in ("springs", "protected_areas", "waterways", "water_infra") else "springs"
+        return {"kind": "table", "tool": "mills_near_hazard", "data": T.mills_near_hazard(k, 500), "note": "معاصر أقرب من 500 م من: " + k}
+    if t == "population":
+        return {"kind": "table", "tool": "pcbs_population", "data": T.pcbs_population(gov, 2021, 15)}
+    if t == "coverage":
+        return {"kind": "table", "tool": "mill_data_coverage", "data": T.mill_data_coverage()}
+    if t == "place_info" and pl:
+        return place_info(pl)
+    if t == "docs":
+        return {"kind": "docs", "tool": "answer_with_sources", "data": T.answer_with_sources(spec.get("query") or q, 5)}
+    return {"kind": "info", "tool": "none", "data": {"text": "ما عندي بيانات تجيب عن هذا السؤال. " + CAPS}}
+
 def run(q):
     qn0 = norm(q)
     qz = nz(qn0)
-    SITE_W = ("افضل موقع", "افضل مكان", "انسب موقع", "انسب مكان", "موقع جديد", "مواقع جديده", "مكان جديد", "بناء معصر", "انشاء معصر", "معصره جديده", "اقترح", "مواقع مقترحه", "مواقع مناسبه", "بناء معاصر")
+    SITE_W = ("افضل موقع", "افضل مكان", "انسب موقع", "انسب مكان", "موقع جديد", "مواقع جديده", "مكان جديد", "بناء معصر", "انشاء معصر", "معصره جديده", "اقترح", "مواقع مقترحه", "مواقع مناسبه", "بناء معاصر", "تكفي", "كافيه", "كفايه", "تحتاج معصر", "نقص معاصر", "كافي ")
     g0 = gov_of(qn0)
     is_site = any(w in qz for w in SITE_W)
     near_kw = any(w in qz for w in ("قرب", "بالقرب", "حول", "قريه", "بلده", "حي "))
@@ -142,8 +190,24 @@ def run(q):
             with conn() as c:
                 d = _s.site_advisor(c, gov=g0)
             return {"kind": "siting", "tool": "site_advisor", "data": d}
+    pl1 = resolve_place(qn0)
+    if pl1 and not (g0 and nz(pl1["name"]) in {nz(k) for k in GOV}) and any(w in qz for w in ("سكان", "معلومات", "عن قريه", "عن بلده", "عن حي")):
+        return place_info(pl1)
     r = route(q)
     g = gov_of(norm(q))
+    if r == "unknown":
+        pl0 = resolve_place(qn0)
+        if pl0 and not (g and nz(pl0["name"]) in {nz(k) for k in GOV}):
+            return place_info(pl0)
+        import llm
+        st = llm.status()
+        if st["ollama"] and st["model_ready"]:
+            try:
+                spec = llm.classify(q)
+                return by_tool(spec, q)
+            except Exception:
+                pass
+        r = "docs"
     if r == "docs":
         a = T.answer_with_sources(q, 5)
         return {"kind": "docs", "tool": "answer_with_sources", "data": a}

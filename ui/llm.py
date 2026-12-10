@@ -127,3 +127,32 @@ def explain(question, r):
                 yield t
             if j.get("done"):
                 break
+
+
+ROUTER_SYS = """أنت مصنّف أسئلة لنظام معاصر الزيتون في جنين وطوباس ونابلس. أخرج JSON فقط بالشكل {"tool":...,"place":...,"gov":...,"kind":...,"query":...}.
+الأدوات:
+mills_gov = معاصر محافظة (gov)
+mills_near_place = معاصر قرب مكان (place)
+site_advice = أفضل مكان لبناء معصرة أو هل المعاصر كافية (place أو gov)
+service_gaps = قرى بعيدة عن المعاصر (gov)
+hazard = معاصر قرب ينابيع أو محميات أو أودية أو آبار (kind: springs|protected_areas|waterways|water_infra)
+population = سكان (gov)
+coverage = تغطية بيانات المعاصر وعددها
+place_info = معلومات عن قرية أو مكان (place)
+docs = قوانين وتعليمات وشروط وعقوبات وتراخيص (query)
+none = سؤال لا علاقة له بالمعاصر والزيتون في المنطقة أو لا بيانات له
+gov أحد: Jenin أو Tubas أو Nablus أو null.
+أمثلة:
+س: كم عدد سكان طمون؟ ج: {"tool":"place_info","place":"طمون"}
+س: هل توجد معاصر قريبة من المحميات؟ ج: {"tool":"hazard","kind":"protected_areas"}
+س: كم سعر كيلو الزيت اليوم؟ ج: {"tool":"none"}
+س: ما عقوبة تشغيل معصرة بدون ترخيص؟ ج: {"tool":"docs","query":"عقوبة تشغيل معصرة بدون ترخيص"}
+س: هل تكفي المعاصر في عرابة؟ ج: {"tool":"site_advice","place":"عرابة"}"""
+
+def classify(question):
+    body = {"model": MODEL, "stream": False, "think": False, "format": "json", "keep_alive": "30m",
+            "messages": [{"role": "system", "content": ROUTER_SYS}, {"role": "user", "content": "س: " + question + " ج:"}],
+            "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 70}}
+    req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(body).encode("utf8"), headers={"Content-Type": "application/json"})
+    out = json.loads(urllib.request.urlopen(req, timeout=180).read().decode("utf8"))["message"]["content"]
+    return json.loads(out)
