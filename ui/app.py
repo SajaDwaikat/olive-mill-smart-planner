@@ -146,6 +146,22 @@ def place_info(pl):
     note = "معاصر ضمن 5 كم: " + ("، ".join("%s (%s كم)" % (r["name_ar"], r["dist_km"]) for r in rows) if rows else "لا يوجد في قاعدة البيانات")
     return {"kind": "table", "tool": "place_info", "data": [d], "note": note}
 
+HAZ_AR = {"springs": "الينابيع", "protected_areas": "المحميات", "waterways": "الأودية والمجاري", "water_infra": "الآبار ومنشآت المياه"}
+
+
+def hazard_answer(kind):
+    ar = HAZ_AR.get(kind, kind)
+    rows = T.mills_near_hazard(kind, 500)
+    if rows:
+        return {"kind": "table", "tool": "mills_near_hazard", "data": rows, "note": "معاصر أقرب من 500 م من %s" % ar}
+    rows = T.mills_near_hazard(kind, 2000)
+    if rows:
+        return {"kind": "table", "tool": "mills_near_hazard", "data": rows,
+                "note": "لا توجد معصرة ضمن 500 م من %s في بيانات المشروع؛ هذه المعاصر ضمن 2 كم." % ar}
+    return {"kind": "info", "tool": "mills_near_hazard",
+            "data": {"text": "لا توجد معصرة ضمن 2 كم من %s في بيانات المشروع (30 معصرة عينة من 116)." % ar}}
+
+
 def by_tool(spec, q):
     """Dispatch a tool chosen by the local LLM classifier."""
     pass
@@ -168,7 +184,7 @@ def by_tool(spec, q):
         return {"kind": "table", "tool": "service_gaps", "data": T.service_gaps(gov, "gap_over_10km", 20), "note": "قرى لا توجد معصرة ضمن 10 كم منها."}
     if t == "hazard":
         k = next((v for w, v in HAZ if w in norm(q)), "springs")
-        return {"kind": "table", "tool": "mills_near_hazard", "data": T.mills_near_hazard(k, 500), "note": "معاصر أقرب من 500 م من: " + k}
+        return hazard_answer(k)
     if t == "population":
         return {"kind": "table", "tool": "pcbs_population", "data": T.pcbs_population(gov, 2021, 15)}
     if t == "coverage":
@@ -243,8 +259,7 @@ def run(q):
             if k in norm(q):
                 kind = v
                 break
-        return {"kind": "table", "tool": "mills_near_hazard", "data": T.mills_near_hazard(kind, 500),
-                "note": "معاصر على مسافة أقل من 500 م من: %s" % kind}
+        return hazard_answer(kind)
     if r == "pop":
         return {"kind": "table", "tool": "pcbs_population", "data": T.pcbs_population(g, 2021, 15)}
     if r == "near":

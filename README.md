@@ -44,6 +44,9 @@ see `mcp_server/.env.example`). Data sources: PCBS, OpenStreetMap, UNEP-WDPCA (E
 ## كتالوج الطبقات
 كل الطبقات الـ47 المعروضة على الموقع (سبع مجموعات) مع الجدول والنوع والمصدر: [docs/layer_catalogue.pdf](docs/layer_catalogue.pdf)
 
+## أسئلة الاختبار
+30 سؤالاً عربياً مع المتوقع والنتيجة الفعلية: [tests/test_queries_AR.md](tests/test_queries_AR.md)
+
 ## Known limits
 - The mill layer is a partial sample (about 30 mills vs 116 in PCBS 2019), so gap/service analyses are overstated.
 - Site-suitability weights and exclusion distances (spring 500 m, stream 200 m) are assumptions, not legal values.
