@@ -37,10 +37,9 @@ details{margin:6px 0}summary{cursor:pointer;font-weight:700;color:var(--olive);p
 .pt{width:100%;font-size:12px;border-collapse:collapse}.pt td{border-bottom:1px solid #eee;padding:2px 4px;vertical-align:top}.pt td:first-child{color:#777;white-space:nowrap}
 .pbtn{margin-top:8px;background:var(--olive);color:#fff;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font:inherit}
 /* drawer */
-#drawer{position:absolute;top:0;bottom:0;inset-inline-start:0;width:380px;max-width:100%;background:var(--paper);z-index:2000;box-shadow:2px 0 14px #0004;transform:translateX(-110%);transition:transform .25s;overflow:auto;padding:16px}
-html[dir=rtl] #drawer{inset-inline-start:auto;inset-inline-end:0;transform:translateX(110%);box-shadow:-2px 0 14px #0004}
-#drawer.on{transform:none}
-#drawer h3{margin:0 0 4px;color:var(--olive)}#drawer .x{position:absolute;top:8px;inset-inline-start:10px;background:none;border:0;font-size:22px;cursor:pointer}
+#drawer{position:absolute;top:0;bottom:0;left:0;width:380px;max-width:100%;background:var(--paper);z-index:2000;box-shadow:2px 0 14px #0004;transform:translateX(-115%);visibility:hidden;transition:transform .25s,visibility .25s;overflow:auto;padding:16px}
+#drawer.on{transform:none;visibility:visible}
+#drawer h3{margin:0 0 4px;color:var(--olive)}#drawer .x{position:absolute;top:8px;right:10px;background:none;border:0;font-size:22px;cursor:pointer}
 .chip{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;margin:2px;background:#eef2df;border:1px solid #cdd8a8}
 .chip.warn{background:#fdeede;border-color:#ecc89c;color:#8a4b00}
 .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
