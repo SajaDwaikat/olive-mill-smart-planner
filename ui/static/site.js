@@ -140,4 +140,18 @@ $('#form').onsubmit=e=>{e.preventDefault();const i=$('#q');if(i.value.trim()){as
 const setChat=on=>{$('#chat').classList.toggle('on',on);$('#fab').textContent=on?'×':'💬';try{localStorage.setItem('chatOpen',on?'1':'0')}catch(e){}};
 $('#fab').onclick=()=>setChat(!$('#chat').classList.contains('on'));$('#cx').onclick=()=>setChat(false);
 try{if(localStorage.getItem('chatOpen')==='1')setChat(true)}catch(e){}
+let placeLayer=L.layerGroup().addTo(map),ptimer=null;
+$('#pq').oninput=e=>{clearTimeout(ptimer);const q=e.target.value.trim();if(q.length<2){$('#pres').style.display='none';return}
+ ptimer=setTimeout(async()=>{const r=await (await fetch('/api/places?q='+encodeURIComponent(q))).json();const b=$('#pres');
+  b.innerHTML=r.length?'':'<div>لا نتائج</div>';b.style.display='block';
+  r.forEach(p=>{const d=document.createElement('div');d.innerHTML=`${esc(p.name_ar)} <small>${esc(p.gov_ar||'')} ${p.name_en?'· '+esc(p.name_en):''}</small>`;d.onclick=()=>pickPlace(p);b.appendChild(d)})},250)};
+function pickPlace(p){$('#pres').style.display='none';$('#pq').value=p.name_ar;placeLayer.clearLayers();
+ map.setView([p.lat,p.lon],13);L.circle([p.lat,p.lon],{radius:5000,color:'#b5562b',weight:2,fillOpacity:.05,dashArray:'6 4'}).addTo(placeLayer);
+ let h=`<h4>${esc(p.name_ar)}</h4><div style="font-size:11px;color:#888">${esc(p.gov_ar||'')}</div><table class="pt">`;
+ if(p.pop!=null)h+=`<tr><td>السكان</td><td>${esc(p.pop)}</td></tr>`;
+ if(p.nearest_mill)h+=`<tr><td>أقرب معصرة</td><td>${esc(p.nearest_mill)} (${esc(p.nearest_km)} كم)</td></tr><tr><td>معاصر ضمن 5 كم</td><td>${esc(p.mills_5km)}</td></tr><tr><td>معاصر ضمن 10 كم</td><td>${esc(p.mills_10km)}</td></tr><tr><td>حالة الخدمة</td><td>${esc(tv(p.access))}</td></tr>`;
+ else h+='<tr><td colspan=2>لا تحليل وصول لهذا التجمع</td></tr>';
+ h+=`</table><button class="pbtn" onclick="setChat(true);ask('المعاصر قرب قرية ${p.name_ar.replace(/'/g,'')}')">المعاصر القريبة (5 كم)</button> <small>الدائرة = 5 كم</small>`;
+ L.marker([p.lat,p.lon]).addTo(placeLayer).bindPopup(h).openPopup()}
+document.addEventListener('click',e=>{if(!e.target.closest('#psearch'))$('#pres').style.display='none'});
 init();

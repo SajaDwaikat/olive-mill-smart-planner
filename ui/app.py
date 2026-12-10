@@ -54,7 +54,30 @@ def route(q):
         return "mills"
     return "docs"
 
+_NAMES = []
+def nz(s):
+    return norm(s).replace("أ", "ا").replace("إ", "ا").replace("آ", "ا").replace("ة", "ه").replace("ى", "ي")
+
+def find_comm(qn):
+    """Longest community name (from clean.communities) that appears in the question, else None."""
+    if not _NAMES:
+        with conn() as c:
+            for (n,) in c.execute("select distinct communityname_arabic from clean.communities where communityname_arabic is not null"):
+                n = n.strip()
+                if len(n) >= 3:
+                    _NAMES.append((nz(n), n))
+    q = nz(qn)
+    hits = [(len(k), orig) for k, orig in _NAMES if k in q]
+    return max(hits)[1] if hits else None
+
 def run(q):
+    qn0 = norm(q)
+    if not gov_of(qn0) or any(w in qn0 for w in ("قرب", "بالقرب", "حول", "قريه", "قرية", "بلده", "بلدة")):
+        if any(w in nz(qn0) for w in ("معصر", "معاصر", "قرب", "حول", "اين")):
+            nm = find_comm(qn0)
+            if nm:
+                d = T.mills_near_community(nm, 5)
+                return {"kind": "table", "tool": "mills_near_community", "data": d, "note": "المعاصر ضمن 5 كم من: " + nm}
     r = route(q)
     g = gov_of(norm(q))
     if r == "docs":
@@ -270,6 +293,21 @@ async def ask(request):
     except Exception as e:
         return JSONResponse({"kind": "error", "error": str(e)[:300]}, status_code=500)
 
+async def places(request):
+    q = (request.query_params.get("q") or "").strip()
+    if len(q) < 2:
+        return JSONResponse([])
+    pat = "%" + q.replace("%", "") + "%"
+    with conn() as c:
+        rows = c.execute("""select c.gid, c.communityname_arabic, c.communityname_english, c.governoratename_arabic,
+              ST_X(ST_Transform(c.geom,4326)), ST_Y(ST_Transform(c.geom,4326)),
+              a.pop, a.nearest_mill_name, a.nearest_mill_km, a.mills_5km, a.mills_10km, a.access_class
+            from clean.communities c left join analysis.community_mill_access a on a.community_gid = c.gid
+            where c.communityname_arabic ilike %s or c.communityname_english ilike %s
+            order by (c.communityname_arabic ilike %s) desc, c.communityname_arabic limit 12""", (pat, pat, q + "%")).fetchall()
+    k = ("gid", "name_ar", "name_en", "gov_ar", "lon", "lat", "pop", "nearest_mill", "nearest_km", "mills_5km", "mills_10km", "access")
+    return JSONResponse(json.loads(json.dumps([dict(zip(k, r)) for r in rows], default=str)))
+
 async def ask_stream(request):
     import llm
     body = await request.json()
@@ -302,6 +340,6 @@ async def index(request):
 app = Starlette(routes=[
     Route("/", index), Route("/api/ask", ask, methods=["POST"]), Route("/api/ask_stream", ask_stream, methods=["POST"]), Route("/api/catalog", catalog),
     Route("/api/layer/{name}", layer), Route("/api/mills", mills), Route("/api/mill/{gid:int}", mill),
-    Route("/api/stats", stats), Route("/api/llm", llm_status), Route("/api/docs", docs),
+    Route("/api/stats", stats), Route("/api/places", places), Route("/api/llm", llm_status), Route("/api/docs", docs),
     Mount("/static", StaticFiles(directory=str(HERE / "static"))),
 ])
