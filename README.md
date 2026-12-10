@@ -18,6 +18,7 @@ laws/instructions and studies, a PCBS indicator tool, a local Ollama LLM, and an
 | `pcbs/` | PCBS population tables and SQL |
 | `ui/` | website (Starlette + Leaflet), MCP client bridge, local-LLM client, siting advisor |
 | `scripts/` | DB backup/restore scripts |
+| `docs/layer_catalogue.pdf` | layer catalogue: the 47 map layers in 7 groups + support tables and rasters (Arabic) |
 | `*_mills*.gpkg`, `olive_gis.qgz` | mill layers and the QGIS project |
 
 ## Not in the repository
@@ -39,6 +40,9 @@ see `mcp_server/.env.example`). Data sources: PCBS, OpenStreetMap, UNEP-WDPCA (E
 **لو في مشكلة:** `QGIS python not found` عدّلي سطر `QPY` في `run_ui.bat`. الشرح ما بيظهر: تأكدي أن Ollama شغّال. `password authentication failed`: راجعي `.env`.
 
 **أسئلة للتجربة:** أين معاصر جنين؟ / هل تكفي المعاصر الحالية في نابلس؟ / أفضل مكان لبناء معصرة في طوباس / ما شروط ترخيص معصرة الزيتون؟
+
+## كتالوج الطبقات
+كل الطبقات الـ47 المعروضة على الموقع (سبع مجموعات) مع الجدول والنوع والمصدر: [docs/layer_catalogue.pdf](docs/layer_catalogue.pdf)
 
 ## Known limits
 - The mill layer is a partial sample (about 30 mills vs 116 in PCBS 2019), so gap/service analyses are overstated.
