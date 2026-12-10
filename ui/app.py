@@ -16,6 +16,7 @@ import olive_mcp_server as T
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse, FileResponse
 from starlette.routing import Route, Mount
+import psycopg
 from starlette.staticfiles import StaticFiles
 
 GOV = {"جنين": "Jenin", "طوباس": "Tubas", "الاغوار": "Tubas", "الأغوار": "Tubas", "نابلس": "Nablus"}
@@ -86,6 +87,162 @@ def run(q):
     fc = T.mills_in_governorate(g) if g else T.map_layer("olive_mills", None, 500)
     return {"kind": "map", "tool": "mills_in_governorate" if g else "map_layer", "data": fc}
 
+
+# ------------------------------------------------------------------ layer registry
+# id -> (schema, Arabic name, group, geometry kind, min_zoom (None = load whole layer))
+G_MILL, G_POP, G_AGR, G_WAT, G_ENV, G_INF, G_HER = ("المعاصر والتحليل", "السكان والحدود", "الزراعة والأرض",
+                                                   "المياه", "البيئة والمحميات", "البنية التحتية", "التراث والقيود")
+REG = {
+ "olive_mills": ("clean", "المعاصر (قاعدة المشروع)", G_MILL, "pt", None),
+ "mill_service_area": ("analysis", "مناطق خدمة المعاصر (3/5/10 كم)", G_MILL, "poly", None),
+ "mill_env_screening": ("analysis", "الفحص البيئي للمعاصر (الزيبار)", G_MILL, "pt", None),
+ "community_mill_access": ("analysis", "وصول القرى لأقرب معصرة", G_MILL, "pt", None),
+ "site_suitability": ("analysis", "ملاءمة مواقع معصرة جديدة (شبكة 500 م)", G_MILL, "poly", None),
+ "aoi": ("clean", "حدود المحافظات", G_POP, "poly", None),
+ "communities": ("clean", "التجمعات السكانية", G_POP, "pt", None),
+ "lgu_boundaries": ("clean", "حدود الهيئات المحلية", G_POP, "poly", None),
+ "built_up_2016": ("clean", "المناطق المبنية 2016", G_POP, "poly", None),
+ "areas_abc": ("clean", "تصنيف المناطق (A/B/C)", G_POP, "poly", None),
+ "olive_groves": ("clean", "بساتين الزيتون", G_AGR, "poly", None),
+ "agri_land_class": ("clean", "تصنيف الأراضي الزراعية", G_AGR, "poly", None),
+ "land_cover": ("clean", "الغطاء الأرضي", G_AGR, "poly", 10),
+ "soil": ("clean", "التربة", G_AGR, "poly", None),
+ "geology": ("clean", "الجيولوجيا", G_AGR, "poly", 9),
+ "rocks": ("clean", "الصخور", G_AGR, "poly", None),
+ "osm_agriculture": ("clean", "زراعة (OSM)", G_AGR, "poly", 11),
+ "osm_forest_scrub": ("clean", "أحراش وغابات (OSM)", G_AGR, "poly", 10),
+ "osm_landuse": ("clean", "استخدامات الأراضي (OSM)", G_AGR, "poly", 11),
+ "osm_parks": ("clean", "حدائق ومتنزهات (OSM)", G_AGR, "poly", 11),
+ "wells": ("clean", "الآبار", G_WAT, "pt", None),
+ "osm_springs": ("clean", "الينابيع (OSM)", G_WAT, "pt", None),
+ "osm_water_infra": ("clean", "منشآت المياه (OSM)", G_WAT, "pt", None),
+ "streams": ("clean", "الأودية والمجاري", G_WAT, "line", None),
+ "osm_waterways": ("clean", "المجاري المائية (OSM)", G_WAT, "line", 10),
+ "streams_dem": ("clean", "مجاري مشتقة من DEM", G_WAT, "line", 11),
+ "protected_areas_wdpca": ("clean", "المحميات (UNEP-WDPCA)", G_ENV, "poly", None),
+ "osm_protected_areas": ("clean", "محميات (OSM)", G_ENV, "poly", None),
+ "dumping_sites": ("clean", "مكبّات النفايات", G_ENV, "pt", None),
+ "construction_waste_sites": ("clean", "مكبّات مخلفات البناء", G_ENV, "pt", None),
+ "osm_waste_sites": ("clean", "مواقع نفايات (OSM)", G_ENV, "poly", None),
+ "roads_pcbs": ("clean", "الطرق (PCBS)", G_INF, "line", 12),
+ "paved_roads": ("clean", "الطرق المعبّدة", G_INF, "line", 12),
+ "osm_roads": ("clean", "الطرق (OSM)", G_INF, "line", 12),
+ "buildings": ("clean", "المباني (صور جوية)", G_INF, "poly", 14),
+ "osm_buildings": ("clean", "المباني (OSM)", G_INF, "poly", 14),
+ "health_facilities": ("clean", "المنشآت الصحية", G_INF, "pt", None),
+ "schools": ("clean", "المدارس", G_INF, "pt", None),
+ "facilities_osm": ("clean", "مرافق (OSM)", G_INF, "pt", 11),
+ "osm_power_lines": ("clean", "خطوط الكهرباء", G_INF, "line", 10),
+ "industrial_areas": ("clean", "المناطق الصناعية", G_INF, "poly", None),
+ "industrial_cities": ("clean", "المدن الصناعية", G_INF, "poly", None),
+ "archaeological_sites": ("clean", "المواقع الأثرية", G_HER, "pt", None),
+ "checkpoints": ("clean", "الحواجز", G_HER, "pt", None),
+ "osm_separation_barrier": ("clean", "جدار الفصل", G_HER, "line", None),
+ "military_bases": ("clean", "القواعد العسكرية", G_HER, "poly", None),
+ "colonies": ("clean", "المستعمرات", G_HER, "poly", None),
+}
+DROP = {"gid", "fid", "objectid", "objectid_1", "geom", "layername_arabic", "layername_english", "created_user",
+        "created_date", "last_edited_user", "last_edited_date", "pk", "shape_area", "shape_length", "shape__length",
+        "n_dbo_landcover_area", "n_dbo_rocks_area", "z_order", "osm_way_id", "link", "ready", "communitycount"}
+MAXF = 8000
+
+def conn():
+    return psycopg.connect(host=os.environ["PGHOST"], port=os.environ.get("PGPORT", "5432"), dbname=os.environ["PGDATABASE"],
+                           user=os.environ["PGUSER"], password=os.environ["PGPASSWORD"], connect_timeout=8)
+
+def clean_props(p):
+    out = {}
+    for k, v in p.items():
+        if k in DROP or k.startswith("shape_") or v in (None, "", "null"):
+            continue
+        if isinstance(v, float):
+            v = round(v, 2)
+        out[k] = v
+    return out
+
+_counts = {}
+def counts():
+    if not _counts:
+        with conn() as c:
+            for i, (sch, *_r) in REG.items():
+                try:
+                    _counts[i] = c.execute(f'select count(*) from "{sch}"."{i}"').fetchone()[0]
+                except Exception:
+                    c.rollback(); _counts[i] = None
+    return _counts
+
+async def catalog(request):
+    cn = counts()
+    return JSONResponse([{"id": i, "name": v[1], "group": v[2], "kind": v[3], "min_zoom": v[4], "count": cn.get(i)}
+                         for i, v in REG.items() if cn.get(i)])
+
+async def layer(request):
+    i = request.path_params["name"]
+    if i not in REG:
+        return JSONResponse({"error": "unknown layer"}, status_code=404)
+    sch, _n, _g, kind, minz = REG[i]
+    qp = request.query_params
+    z = float(qp.get("z", 9))
+    where, params = "true", []
+    if qp.get("bbox"):
+        w, s, e, n = [float(x) for x in qp["bbox"].split(",")]
+        where = "geom && ST_Transform(ST_MakeEnvelope(%s,%s,%s,%s,4326),28191)"
+        params = [w, s, e, n]
+    elif minz:
+        return JSONResponse({"error": "bbox required"}, status_code=400)
+    geomexpr = "geom" if kind == "pt" else "ST_SimplifyPreserveTopology(geom, %s)"
+    sql = (f'select ST_AsGeoJSON(ST_Transform({geomexpr},4326),5), to_jsonb(t) - \'geom\' from "{sch}"."{i}" t '
+           f'where {where} limit {MAXF + 1}')
+    args = ([100000 / 2 ** z] if kind != "pt" else []) + params
+    with conn() as c:
+        rows = c.execute(sql, args).fetchall()
+    trunc = len(rows) > MAXF
+    feats = [{"type": "Feature", "geometry": json.loads(g), "properties": clean_props(p)} for g, p in rows[:MAXF] if g]
+    return JSONResponse({"type": "FeatureCollection", "features": feats, "truncated": trunc})
+
+async def mills(request):
+    with conn() as c:
+        rows = c.execute("""select m.gid,m.name_ar,m.name_en,m.mill_type,m.gov,m.confidence,
+            ST_X(ST_Transform(m.geom,4326)),ST_Y(ST_Transform(m.geom,4326)),e.flag
+            from clean.olive_mills m left join analysis.mill_env_screening e on e.mill_gid=m.gid order by m.gov,m.gid""").fetchall()
+    k = ("gid", "name_ar", "name_en", "mill_type", "gov", "confidence", "lon", "lat", "flag")
+    return JSONResponse([dict(zip(k, r)) for r in rows])
+
+async def mill(request):
+    gid = int(request.path_params["gid"])
+    with conn() as c:
+        cur = c.cursor()
+        cur.execute("select to_jsonb(m)-'geom'-'osm_id' from clean.olive_mills m where gid=%s", (gid,))
+        r = cur.fetchone()
+        if not r:
+            return JSONResponse({"error": "not found"}, status_code=404)
+        cur.execute("select to_jsonb(e)-'geom' from analysis.mill_env_screening e where mill_gid=%s", (gid,))
+        e = cur.fetchone()
+        cur.execute("select km,communities,population,round(grove_km2::numeric,2) from analysis.mill_service_area where mill_gid=%s order by km", (gid,))
+        sa = [dict(zip(("km", "communities", "population", "grove_km2"), x)) for x in cur.fetchall()]
+        cur.execute("select name_ar,gov,pop,nearest_mill_km from analysis.community_mill_access where nearest_mill_gid=%s order by nearest_mill_km limit 15", (gid,))
+        cm = [dict(zip(("name_ar", "gov", "pop", "km"), x)) for x in cur.fetchall()]
+    try:
+        terrain = T.mill_terrain(gid)
+    except Exception:
+        terrain = None
+    return JSONResponse(json.loads(json.dumps({"mill": clean_props(r[0]), "env": clean_props(e[0]) if e else None,
+                                               "service": sa, "communities": cm, "terrain": terrain}, default=str)))
+
+async def stats(request):
+    with conn() as c:
+        q = lambda s: c.execute(s).fetchone()[0]
+        d = {"mills": q("select count(*) from clean.olive_mills"),
+             "communities": q("select count(*) from analysis.community_mill_access"),
+             "gap": q("select count(*) from analysis.community_mill_access where access_class='gap_over_10km'"),
+             "sites": q("select count(*) from analysis.site_suitability where suit_class='high'"),
+             "flagged": q("select count(*) from analysis.mill_env_screening where flag<>''"),
+             "groves_km2": float(q("select round(sum(area_km2)::numeric,1) from clean.olive_groves"))}
+    return JSONResponse(d)
+
+async def docs(request):
+    return JSONResponse(json.loads(json.dumps(T.list_documents(), default=str)))
+
 async def ask(request):
     body = await request.json()
     q = (body.get("q") or "").strip()
@@ -96,22 +253,12 @@ async def ask(request):
     except Exception as e:
         return JSONResponse({"kind": "error", "error": str(e)[:300]}, status_code=500)
 
-async def layer(request):
-    name = request.path_params["name"]
-    gov = request.query_params.get("gov")
-    try:
-        return JSONResponse(json.loads(json.dumps(T.map_layer(name, gov, 2000), default=str)))
-    except Exception as e:
-        return JSONResponse({"error": str(e)[:300]}, status_code=400)
-
-async def layers(request):
-    return JSONResponse(sorted(T.LAYERS))
-
 async def index(request):
     return FileResponse(HERE / "static" / "index.html")
 
 app = Starlette(routes=[
-    Route("/", index), Route("/api/ask", ask, methods=["POST"]),
-    Route("/api/layers", layers), Route("/api/layer/{name}", layer),
+    Route("/", index), Route("/api/ask", ask, methods=["POST"]), Route("/api/catalog", catalog),
+    Route("/api/layer/{name}", layer), Route("/api/mills", mills), Route("/api/mill/{gid:int}", mill),
+    Route("/api/stats", stats), Route("/api/docs", docs),
     Mount("/static", StaticFiles(directory=str(HERE / "static"))),
 ])
