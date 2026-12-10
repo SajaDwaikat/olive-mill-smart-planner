@@ -1,68 +1,68 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="1500" height="1000" viewBox="0 0 1500 1000">
 <rect width="1500" height="1000" fill="#ffffff"/>
-<text x="750.0" y="40.0" font-family="Tahoma, Arial" font-size="26" fill="#1b3a2a" text-anchor="middle" font-weight="bold">معمارية النظام: المخطط الذكي لسلاسل إمداد الزيتون والمعاصر</text>
+<text x="750.0" y="40.0" font-family="Tahoma, Arial" font-size="26" fill="#1b3a2a" text-anchor="middle" font-weight="bold">System Architecture: Olive Mill &amp; Supply-Chain Smart Planner</text>
 <rect x="310.0" y="80.0" width="620" height="80" rx="10" fill="#e3f2fd" stroke="#1565c0" stroke-width="2"/>
-<text x="620" y="114.39999999999999" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">المستخدم عبر المتصفح</text>
-<text x="620" y="136.79999999999998" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">واجهة عربية: شات + خريطة (Leaflet) + زر اختيار موقع</text>
+<text x="620" y="114.39999999999999" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">User (web browser)</text>
+<text x="620" y="136.79999999999998" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Arabic chat + map (Leaflet) + map-point picker</text>
 <rect x="280.0" y="225.0" width="680" height="130" rx="10" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2"/>
-<text x="620" y="273.20000000000005" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">تطبيق الويب  ui/app.py  (Starlette + uvicorn)</text>
-<text x="620" y="295.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">الموجّه: كلمات مفتاحية + تحديد المكان + سياق المتابعة</text>
-<text x="620" y="318.00000000000006" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">نقطة الخريطة، النطاق بالكم أو المتر، حالات خارج التغطية</text>
+<text x="620" y="273.20000000000005" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Web app  ui/app.py  (Starlette + uvicorn)</text>
+<text x="620" y="295.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Router: keywords + place resolution + follow-up context</text>
+<text x="620" y="318.00000000000006" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Map point, radius in km/m, out-of-coverage handling</text>
 <rect x="1110.0" y="225.0" width="360" height="130" rx="10" fill="#f3e5f5" stroke="#8e24aa" stroke-width="2"/>
-<text x="1290" y="273.20000000000005" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">النموذج المحلي Ollama</text>
-<text x="1290" y="295.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">qwen3.5:4b على جهازك</text>
-<text x="1290" y="318.00000000000006" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">يصنّف السؤال ويشرح النتيجة</text>
+<text x="1290" y="273.20000000000005" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Local LLM: Ollama</text>
+<text x="1290" y="295.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">qwen3.5:4b (runs on the laptop)</text>
+<text x="1290" y="318.00000000000006" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">classifies the question, explains results</text>
 <rect x="320.0" y="415.0" width="600" height="70" rx="10" fill="#fff3e0" stroke="#ef6c00" stroke-width="2"/>
-<text x="620" y="444.40000000000003" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">جسر MCP  ui/mcp_bridge.py</text>
-<text x="620" y="466.8" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">عميل بروتوكول MCP عبر stdio</text>
+<text x="620" y="444.40000000000003" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">MCP bridge  ui/mcp_bridge.py</text>
+<text x="620" y="466.8" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">MCP protocol client over stdio</text>
 <rect x="240.0" y="525.0" width="760" height="200" rx="10" fill="#fffde7" stroke="#f9a825" stroke-width="2"/>
-<text x="620" y="585.8000000000001" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">خادم MCP  mcp_server/olive_mcp_server.py</text>
-<text x="620" y="608.2" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">قراءة فقط: 21 أداة</text>
-<text x="620" y="630.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">المعاصر والتجمعات  |  تحليل المواقع (siting)</text>
-<text x="620" y="653.0" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">الينابيع والمحميات والأودية  |  الوثائق RAG مع استشهاد</text>
-<text x="620" y="675.4000000000001" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">مؤشرات PCBS والربط الجغرافي</text>
+<text x="620" y="585.8000000000001" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">MCP server  mcp_server/olive_mcp_server.py</text>
+<text x="620" y="608.2" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">read-only: 21 tools</text>
+<text x="620" y="630.6" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Mills &amp; communities  |  Site analysis (siting)</text>
+<text x="620" y="653.0" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">Springs, protected areas, waterways  |  RAG with citations</text>
+<text x="620" y="675.4000000000001" font-family="Tahoma, Arial" font-size="16" fill="#222" text-anchor="middle">PCBS indicators + geography crosswalk</text>
 <rect x="260.0" y="805.0" width="720" height="130" rx="10" fill="#e0f7fa" stroke="#00838f" stroke-width="2"/>
-<text x="620" y="843.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">قاعدة البيانات  PostgreSQL 14 + PostGIS  (olive_gis)</text>
-<text x="620" y="864.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">raw: خام  |  clean: معاصر، تجمعات، بساتين، OSM</text>
-<text x="620" y="885.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">analysis: ملاءمة المواقع، نطاق الخدمة، وصول التجمعات</text>
-<text x="620" y="906.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">rag: فهرس الوثائق  |  أدوار: olive_ro قراءة، olive_rag_w فهرسة</text>
+<text x="620" y="843.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">Database  PostgreSQL 14 + PostGIS  (olive_gis)</text>
+<text x="620" y="864.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">raw: source data  |  clean: mills, communities, groves, OSM</text>
+<text x="620" y="885.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">analysis: site suitability, service areas, community access</text>
+<text x="620" y="906.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">rag: document index  |  roles: olive_ro (read), olive_rag_w (index)</text>
 <rect x="1110.0" y="475.0" width="360" height="190" rx="10" fill="#fafafa" stroke="#757575" stroke-width="2"/>
-<text x="1290" y="525.9" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">مصادر البيانات</text>
-<text x="1290" y="545.5" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">OSM: طرق، ينابيع، أودية</text>
-<text x="1290" y="565.1" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">معاصر مدخلة يدوياً (gpkg)</text>
-<text x="1290" y="584.6999999999999" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">PCBS: سكان 2017 وإسقاط 2021 ومسح المعاصر</text>
-<text x="1290" y="604.3" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">DEM والمطر: انحدار وأمطار</text>
-<text x="1290" y="623.9" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">GeoMOLG: غير متاح (403)</text>
+<text x="1290" y="525.9" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">Data sources</text>
+<text x="1290" y="545.5" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">OSM: roads, springs, waterways</text>
+<text x="1290" y="565.1" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">User-digitised mills (gpkg)</text>
+<text x="1290" y="584.6999999999999" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">PCBS: 2017 census, 2021 projection, mill survey</text>
+<text x="1290" y="604.3" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">DEM + rainfall: slope and rain</text>
+<text x="1290" y="623.9" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">GeoMOLG: unavailable (HTTP 403)</text>
 <rect x="1110.0" y="705.0" width="360" height="80" rx="10" fill="#fafafa" stroke="#757575" stroke-width="2"/>
-<text x="1290" y="739.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">سكربتات الاستيراد والتنظيف</text>
-<text x="1290" y="760.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">والربط الجغرافي PCBS</text>
+<text x="1290" y="739.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">Import &amp; cleaning scripts</text>
+<text x="1290" y="760.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">+ PCBS geography crosswalk</text>
 <rect x="1110.0" y="825.0" width="360" height="90" rx="10" fill="#fafafa" stroke="#757575" stroke-width="2"/>
-<text x="1290" y="864.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">وثائق القوانين والتعليمات (PDF)</text>
-<text x="1290" y="885.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">تقسيم بالمواد ثم فهرس RAG</text>
+<text x="1290" y="864.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">Laws &amp; instructions (PDF)</text>
+<text x="1290" y="885.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">split by article, then RAG index</text>
 <rect x="15.0" y="825.0" width="190" height="90" rx="10" fill="#ede7f6" stroke="#5e35b1" stroke-width="2"/>
-<text x="110" y="864.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">QGIS 3.44</text>
-<text x="110" y="885.75" font-family="Tahoma, Arial" font-size="15" fill="#222" text-anchor="middle">مرجع التحقق</text>
+<text x="110" y="865.1" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">QGIS 3.44</text>
+<text x="110" y="884.7" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">reference for verification</text>
 <rect x="15.0" y="580.0" width="190" height="90" rx="10" fill="#fafafa" stroke="#9e9e9e" stroke-width="2" stroke-dasharray="7,5"/>
-<text x="110" y="620.1" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">GeoServer</text>
-<text x="110" y="639.7" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">اختياري: WMS + SLD</text>
+<text x="110" y="620.1" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">GeoServer (optional)</text>
+<text x="110" y="639.7" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">WMS + SLD styles</text>
 <polyline points="620,160 620,225" fill="none" stroke="#37474f" stroke-width="2"/>
 <polygon points="620.0,225.0 626.0,213.0 614.0,213.0" fill="#37474f"/>
-<text x="680" y="198.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="start">HTTP + بث NDJSON</text>
+<text x="680" y="198.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="start">HTTP + NDJSON streaming</text>
 <polyline points="960,270 1110,270" fill="none" stroke="#37474f" stroke-width="2"/>
 <polygon points="1110.0,270.0 1098.0,264.0 1098.0,276.0" fill="#37474f"/>
 <polyline points="1110,310 960,310" fill="none" stroke="#37474f" stroke-width="2"/>
 <polygon points="960.0,310.0 972.0,316.0 972.0,304.0" fill="#37474f"/>
-<text x="1035" y="250.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">تصنيف / شرح</text>
+<text x="1035" y="250.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="middle">classify / explain</text>
 <polyline points="620,355 620,415" fill="none" stroke="#37474f" stroke-width="2"/>
 <polygon points="620.0,415.0 626.0,403.0 614.0,403.0" fill="#37474f"/>
-<text x="680" y="392.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="start">استدعاء أداة</text>
+<text x="680" y="392.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="start">tool call</text>
 <polyline points="620,485 620,525" fill="none" stroke="#37474f" stroke-width="2"/>
 <polygon points="620.0,525.0 626.0,513.0 614.0,513.0" fill="#37474f"/>
 <text x="680" y="512.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="start">MCP tools/call</text>
 <polyline points="620,725 620,805" fill="none" stroke="#37474f" stroke-width="2"/>
 <polygon points="620.0,805.0 626.0,793.0 614.0,793.0" fill="#37474f"/>
-<text x="680" y="770.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="start">SQL قراءة فقط</text>
+<text x="680" y="770.0" font-family="Tahoma, Arial" font-size="14" fill="#222" text-anchor="start">read-only SQL</text>
 <polyline points="1110,570 980,840" fill="none" stroke="#37474f" stroke-width="2" stroke-dasharray="7,5"/>
 <polygon points="980.0,840.0 990.6,831.8 979.8,826.6" fill="#37474f"/>
 <polyline points="1110,745 980,860" fill="none" stroke="#37474f" stroke-width="2"/>
