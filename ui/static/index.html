@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مساعد المعاصر وسلسلة الزيتون</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Tahoma,Arial,sans-serif;display:flex;height:100vh;background:#f4f1e8;color:#222}
+#side{width:420px;display:flex;flex-direction:column;border-left:1px solid #cbc5b0;background:#fffdf6}
+#head{padding:12px 14px;background:#4b5d2a;color:#fff;font-weight:bold}
+#log{flex:1;overflow:auto;padding:10px}
+.m{margin:8px 0;padding:8px 10px;border-radius:10px;line-height:1.7;font-size:14px}
+.u{background:#e3ecc9}.b{background:#fff;border:1px solid #ddd6bd}
+.src{font-size:12px;color:#555;border-top:1px dashed #ccc;margin-top:6px;padding-top:4px}
+.warn{color:#8a4b00;font-size:12px}
+table{border-collapse:collapse;font-size:12px;width:100%}td,th{border:1px solid #ddd;padding:3px 5px}th{background:#eee}
+#form{display:flex;gap:6px;padding:8px;border-top:1px solid #ddd}
+#q{flex:1;padding:8px;font-size:14px;border:1px solid #bbb;border-radius:8px}
+button{background:#4b5d2a;color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+#ex{padding:0 10px 6px}#ex span{display:inline-block;background:#eef2df;border:1px solid #cdd8a8;border-radius:12px;padding:2px 9px;margin:2px;font-size:12px;cursor:pointer}
+#mapwrap{flex:1;position:relative}#map{height:100%}
+#lay{position:absolute;top:10px;left:10px;z-index:1000;background:#fff;padding:8px;border-radius:8px;max-height:60vh;overflow:auto;font-size:12px;box-shadow:0 1px 5px #0004}
+#lay label{display:block;white-space:nowrap}
+</style></head><body>
+<div id="side"><div id="head">🫒 مساعد المعاصر وسلسلة إمداد الزيتون — جنين وطوباس ونابلس</div>
+<div id="log"><div class="m b">اسأل عن مواقع المعاصر، القرى البعيدة عن أي معصرة، المواقع المقترحة لمعصرة جديدة، أو عن القوانين والتعليمات (مع ذكر المصدر).</div></div>
+<div id="ex"></div>
+<form id="form"><input id="q" placeholder="اكتب سؤالك بالعربية..." autocomplete="off"><button>اسأل</button></form></div>
+<div id="mapwrap"><div id="map"></div><div id="lay"><b>الطبقات</b><div id="laylist"></div></div></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const map=L.map('map').setView([32.35,35.3],9);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+let answerLayer=L.layerGroup().addTo(map);const overlays={};
+const colors={olive_mills:'#b8860b',communities:'#555',osm_springs:'#0077cc',osm_protected_areas:'#2e8b57',protected_areas_wdpca:'#1b6b3a',olive_groves:'#7a9a2e',osm_waterways:'#3b9ad9',streams_dem:'#6fb1e0'};
+function esc(s){return String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}
+function popup(p){return Object.entries(p).filter(([k])=>!['source','verification','location_precision'].includes(k)).map(([k,v])=>`<b>${esc(k)}</b>: ${esc(v)}`).join('<br>')}
+function geo(fc,color,target,r){return L.geoJSON(fc,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:r||6,color:color,fillOpacity:.8}),style:()=>({color:color,weight:1,fillOpacity:.25}),onEachFeature:(f,l)=>f.properties&&l.bindPopup(popup(f.properties))}).addTo(target)}
+const log=document.getElementById('log');
+function add(cls,html){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
+function table(rows){if(!rows||!rows.length)return'<i>لا نتائج.</i>';const ks=Object.keys(rows[0]).filter(k=>typeof rows[0][k]!=='object');
+return'<table><tr>'+ks.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr>'+rows.slice(0,25).map(r=>'<tr>'+ks.map(k=>'<td>'+esc(r[k])+'</td>').join('')+'</tr>').join('')+'</table>'}
+async function ask(q){add('u',esc(q));const w=add('b','...');
+ try{const r=await (await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})})).json();
+ answerLayer.clearLayers();let h='';
+ if(r.kind==='map'){const n=(r.data.features||[]).length;h=`وجدت <b>${n}</b> معصرة. اضغط على أي نقطة للتفاصيل.`;
+  if(n){const g=geo(r.data,'#b8860b',answerLayer,8);map.fitBounds(g.getBounds().pad(.1))}
+  h+='<div class="warn">تنبيه: قاعدة المعاصر عينة جزئية (30 معصرة مقابل 116 في إحصاء 2019) — اسأل «تغطية البيانات».</div>'}
+ else if(r.kind==='table'){let d=r.data;if(d&&d.features){geo(d,'#c0392b',answerLayer,7);h=`النتيجة على الخريطة (${d.features.length}).`;d=d.features.map(f=>f.properties)}
+  else if(d&&!Array.isArray(d)){d=[d]}
+  h+=(r.note?`<div class="warn">${esc(r.note)}</div>`:'')+table(d);
+  const pts=(Array.isArray(d)?d:[]).filter(x=>x.lon!=null&&x.lat!=null);pts.forEach(x=>L.circleMarker([x.lat,x.lon],{radius:7,color:'#c0392b'}).bindPopup(popup(x)).addTo(answerLayer))}
+ else if(r.kind==='docs'){const a=r.data;h=`<b>درجة الثقة:</b> ${esc(a.confidence)}<br>`;
+  h+=(a.sources||[]).slice(0,4).map(s=>`<div class="src"><b>[${s.n}] ${esc(s.citation)}</b>${s.superseded?' <span class="warn">(مُلغاة/مستبدلة)</span>':''}<br>${esc((s.text||'').slice(0,420))}…</div>`).join('');
+  if(!(a.sources||[]).length)h+='لم أجد نصاً في المصادر المتوفرة يجيب عن هذا السؤال.'}
+ else h='خطأ: '+esc(r.error||'')
+ w.innerHTML=h+`<div class="src">الأداة: ${esc(r.tool||'')}</div>`}catch(e){w.innerHTML='تعذر الاتصال بالخادم: '+esc(e)}}
+document.getElementById('form').onsubmit=e=>{e.preventDefault();const i=document.getElementById('q');if(i.value.trim()){ask(i.value.trim());i.value=''}};
+['أين معاصر جنين؟','معاصر طوباس','المعاصر قرب قرية برقين','القرى البعيدة عن أي معصرة','أفضل مواقع لمعصرة جديدة في جنين','معاصر قريبة من الينابيع','ما شروط ترخيص معصرة الزيتون؟','تغطية بيانات المعاصر'].forEach(t=>{const s=document.createElement('span');s.textContent=t;s.onclick=()=>ask(t);document.getElementById('ex').appendChild(s)});
+fetch('/api/layers').then(r=>r.json()).then(ls=>{const box=document.getElementById('laylist');ls.forEach(n=>{const l=document.createElement('label');l.innerHTML=`<input type="checkbox"> ${n}`;l.firstChild.onchange=async e=>{
+ if(e.target.checked){const fc=await (await fetch('/api/layer/'+n)).json();if(fc.error){alert(fc.error);e.target.checked=false;return}overlays[n]=geo(fc,colors[n]||'#888',map,4)}else if(overlays[n]){map.removeLayer(overlays[n])}};box.appendChild(l)})});
+</script></body></html>

@@ -22,3 +22,5 @@ rag_docs/*.docx
 # QGIS temp
 *.qgz~
 *.qgd
+
+ui/server.log
