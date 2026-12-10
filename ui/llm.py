@@ -129,30 +129,30 @@ def explain(question, r):
                 break
 
 
-ROUTER_SYS = """أنت مصنّف أسئلة لنظام معاصر الزيتون في جنين وطوباس ونابلس. أخرج JSON فقط بالشكل {"tool":...,"place":...,"gov":...,"kind":...,"query":...}.
-الأدوات:
-mills_gov = معاصر محافظة (gov)
-mills_near_place = معاصر قرب مكان (place)
-site_advice = أفضل مكان لبناء معصرة أو هل المعاصر كافية (place أو gov)
-service_gaps = قرى بعيدة عن المعاصر (gov)
-hazard = معاصر قرب ينابيع أو محميات أو أودية أو آبار (kind: springs|protected_areas|waterways|water_infra)
-population = سكان (gov)
-coverage = تغطية بيانات المعاصر وعددها
-place_info = معلومات عن قرية أو مكان (place)
-docs = قوانين وتعليمات وشروط وعقوبات وتراخيص (query)
-none = سؤال لا علاقة له بالمعاصر والزيتون في المنطقة أو لا بيانات له
-gov أحد: Jenin أو Tubas أو Nablus أو null.
-أمثلة:
-س: كم عدد سكان طمون؟ ج: {"tool":"place_info","place":"طمون"}
-س: هل توجد معاصر قريبة من المحميات؟ ج: {"tool":"hazard","kind":"protected_areas"}
-س: كم سعر كيلو الزيت اليوم؟ ج: {"tool":"none"}
-س: ما عقوبة تشغيل معصرة بدون ترخيص؟ ج: {"tool":"docs","query":"عقوبة تشغيل معصرة بدون ترخيص"}
-س: هل تكفي المعاصر في عرابة؟ ج: {"tool":"site_advice","place":"عرابة"}"""
+ROUTER_SYS = """صنّف السؤال عن معاصر الزيتون في جنين وطوباس ونابلس برقم واحد فقط:
+1 معاصر محافظة أو كل المعاصر
+2 معاصر قريبة من قرية أو مكان
+3 أفضل مكان لبناء معصرة، أو هل المعاصر كافية، أو مناطق ناقصة
+4 قرى بعيدة عن المعاصر
+5 معاصر قرب ينابيع أو محميات أو أودية أو آبار
+6 عدد السكان
+7 عدد المعاصر وتغطية البيانات
+8 معلومات عن قرية أو مكان
+9 قوانين أو تعليمات أو شروط أو عقوبات أو تراخيص
+0 سؤال لا علاقة له بالمعاصر والزيتون في المنطقة (أسعار، طقس، أخبار...)
+أجب برقم فقط."""
+
+_TOOL = {"1": "mills_gov", "2": "mills_near_place", "3": "site_advice", "4": "service_gaps", "5": "hazard",
+         "6": "population", "7": "coverage", "8": "place_info", "9": "docs", "0": "none"}
 
 def classify(question):
-    body = {"model": MODEL, "stream": False, "think": False, "format": "json", "keep_alive": "30m",
-            "messages": [{"role": "system", "content": ROUTER_SYS}, {"role": "user", "content": "س: " + question + " ج:"}],
-            "options": {"temperature": 0, "num_ctx": 2048, "num_predict": 70}}
+    """Cheap local-LLM routing: one digit out, no JSON (fast on CPU). Place/governorate are then resolved by code."""
+    body = {"model": MODEL, "stream": False, "think": False, "keep_alive": "30m",
+            "messages": [{"role": "system", "content": ROUTER_SYS}, {"role": "user", "content": question}],
+            "options": {"temperature": 0, "num_ctx": 3072, "num_predict": 4}}
     req = urllib.request.Request(OLLAMA + "/api/chat", data=json.dumps(body).encode("utf8"), headers={"Content-Type": "application/json"})
-    out = json.loads(urllib.request.urlopen(req, timeout=180).read().decode("utf8"))["message"]["content"]
-    return json.loads(out)
+    out = json.loads(urllib.request.urlopen(req, timeout=120).read().decode("utf8"))["message"]["content"]
+    d = next((ch for ch in out if ch.isdigit()), None)
+    if d not in _TOOL:
+        raise ValueError("bad class: %r" % out)
+    return {"tool": _TOOL[d], "place": question, "query": question, "raw": out.strip()}

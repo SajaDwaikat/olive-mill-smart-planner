@@ -107,7 +107,7 @@ def site_advisor(conn, place=None, gov=None, radius_km=5.0, top=5, center=None):
                "candidates": cands, "gap_high_km2": gap_cells * 0.25, "caveat": CAVEAT}
     return {"center": center, "radius_km": radius_km, "summary": summary,
             "mills": [{"gid": m[0], "name_ar": m[1], "mill_type": m[2], "confidence": m[3], "gov": m[4], "lon": _f(m[5]), "lat": _f(m[6])} for m in mills],
-            "underserved": [{"name_ar": c[0], "pop": c[1], "km": round(c[2], 1) if c[2] is not None else None, "lon": _f(c[4]), "lat": _f(c[5])} for c in under[:40]]}
+            "underserved": [{"name_ar": c[0], "pop": c[1], "km": round(c[2], 1) if c[2] is not None else None, "lon": _f(c[4]), "lat": _f(c[5])} for c in under[:80]]}
 
 
 def mills_near(conn, center, radius_km=5.0):

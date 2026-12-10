@@ -37,7 +37,7 @@ def route(q):
     """Rule-based router (no LLM): picks the right read-only tool from Arabic keywords."""
     qn = norm(q)
     g = gov_of(qn)
-    if any(w in qn for w in ("قانون", "تعليمات", "ترخيص", "شروط", "مادة", "المادة", "عقوب", "غرام", "نظام", "استراتيج", "مسافة", "مخالف")):
+    if any(w in qn for w in ("قانون", "تعليمات", "ترخيص", "رخصة", "رخصه", "شروط", "مادة", "المادة", "عقوب", "غرام", "نظام", "استراتيج", "مسافة", "مخالف")):
         return "docs"
     if any(w in qn for w in ("فجوة", "فجوات", "بعيد", "بدون معصرة", "بلا معصرة", "تخدم", "خدمة")):
         return "gaps"
@@ -134,8 +134,10 @@ def by_tool(spec, q):
     """Dispatch a tool chosen by the local LLM classifier."""
     import siting
     t = (spec or {}).get("tool")
-    gov = spec.get("gov") if spec.get("gov") in ("Jenin", "Tubas", "Nablus") else None
+    gov = spec.get("gov") if spec.get("gov") in ("Jenin", "Tubas", "Nablus") else gov_of(norm(q))
     pl = resolve_place(spec["place"]) if spec.get("place") else None
+    if pl and gov and nz(pl["name"]) in {nz(k) for k in GOV}:
+        pl = None
     if t == "mills_gov":
         return {"kind": "map", "tool": "mills_in_governorate" if gov else "map_layer", "data": T.mills_in_governorate(gov) if gov else T.map_layer("olive_mills", None, 500)}
     if t == "mills_near_place" and pl:
@@ -149,7 +151,7 @@ def by_tool(spec, q):
     if t == "service_gaps":
         return {"kind": "table", "tool": "service_gaps", "data": T.service_gaps(gov, "gap_over_10km", 20), "note": "قرى لا توجد معصرة ضمن 10 كم منها."}
     if t == "hazard":
-        k = spec.get("kind") if spec.get("kind") in ("springs", "protected_areas", "waterways", "water_infra") else "springs"
+        k = next((v for w, v in HAZ if w in norm(q)), "springs")
         return {"kind": "table", "tool": "mills_near_hazard", "data": T.mills_near_hazard(k, 500), "note": "معاصر أقرب من 500 م من: " + k}
     if t == "population":
         return {"kind": "table", "tool": "pcbs_population", "data": T.pcbs_population(gov, 2021, 15)}
@@ -164,7 +166,7 @@ def by_tool(spec, q):
 def run(q):
     qn0 = norm(q)
     qz = nz(qn0)
-    SITE_W = ("افضل موقع", "افضل مكان", "انسب موقع", "انسب مكان", "موقع جديد", "مواقع جديده", "مكان جديد", "بناء معصر", "انشاء معصر", "معصره جديده", "اقترح", "مواقع مقترحه", "مواقع مناسبه", "بناء معاصر", "تكفي", "كافيه", "كفايه", "تحتاج معصر", "نقص معاصر", "كافي ")
+    SITE_W = ("افضل موقع", "افضل مكان", "انسب موقع", "انسب مكان", "موقع جديد", "مواقع جديده", "مكان جديد", "بناء معصر", "انشاء معصر", "معصره جديده", "اقترح", "مواقع مقترحه", "مواقع مناسبه", "بناء معاصر", "تكفي", "كافيه", "كفايه", "تحتاج معصر", "نقص معاصر", "كافي ", "ناقصه", "ناقص", "فجوه", "فجوات", "شح ", "حلل", "تحليل", "مناطق محتاجه", "غير مخدومه", "بعيده عن")
     g0 = gov_of(qn0)
     is_site = any(w in qz for w in SITE_W)
     near_kw = any(w in qz for w in ("قرب", "بالقرب", "حول", "قريه", "بلده", "حي "))
