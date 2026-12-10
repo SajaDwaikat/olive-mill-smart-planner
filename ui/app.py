@@ -136,14 +136,15 @@ def place_info(pl):
     pass
     ctr = {"x": pl["x"], "y": pl["y"]}
     a = T.community_access(name=pl["name"])
-    a = (a["pop"], a["nearest_mill_name"], a["nearest_mill_km"], a["mills_5km"], a["mills_10km"], a["access_class"]) if a else None
     rows = siting.mills_near(None, ctr, 5.0)
     d = {"name_ar": pl["name"], "gov": pl["gov_ar"], "lon": pl["lon"], "lat": pl["lat"]}
     if a:
-        d.update({"pop": a[0], "nearest_mill_name": a[1], "nearest_mill_km": a[2], "mills_5km": a[3], "mills_10km": a[4], "access_class": a[5]})
+        d.update({"pop_2017": a["pop_2017"], "pop_2021": a["pop_2021"], "nearest_mill_name": a["nearest_mill_name"], "nearest_mill_km": a["nearest_mill_km"],
+                  "mills_5km": a["mills_5km"], "mills_10km": a["mills_10km"], "access_class": a["access_class"]})
     else:
         d["mills_5km"] = len(rows)
     note = "معاصر ضمن 5 كم: " + ("، ".join("%s (%s كم)" % (r["name_ar"], r["dist_km"]) for r in rows) if rows else "لا يوجد في قاعدة البيانات")
+    note = "السكان: تعداد 2017 (PCBS)، وتقدير 2021 من إسقاطات PCBS. " + note
     return {"kind": "table", "tool": "place_info", "data": [d], "note": note}
 
 HAZ_AR = {"springs": "الينابيع", "protected_areas": "المحميات", "waterways": "الأودية والمجاري", "water_infra": "الآبار ومنشآت المياه"}
@@ -195,14 +196,52 @@ def by_tool(spec, q):
         return {"kind": "docs", "tool": "answer_with_sources", "data": T.answer_with_sources(spec.get("query") or q, 5)}
     return {"kind": "info", "tool": "none", "data": {"text": "ما عندي بيانات تجيب عن هذا السؤال. " + CAPS}}
 
-def run(q):
+_AR_DIG = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+def _radius(qn):
+    """Distance asked in the question (km or m) -> km, else None."""
+    m = re.search(r"(\d+(?:[.,]\d+)?)\s*(كم|كيلومتر|كيلو|متر|م)(?![ء-ي])", qn.translate(_AR_DIG))
+    if not m:
+        return None
+    v = float(m.group(1).replace(",", "."))
+    km = v if m.group(2) in ("كم", "كيلومتر", "كيلو") else v / 1000
+    return min(max(km, 0.3), 15.0)
+
+
+def _point_center(lon, lat):
+    with conn() as c:
+        x, y = c.execute("select ST_X(g), ST_Y(g) from (select ST_Transform(ST_SetSRID(ST_MakePoint(%s,%s),4326),28191) g) t", (lon, lat)).fetchone()
+    return {"name": "الموقع المحدد على الخريطة", "gov_ar": None, "x": float(x), "y": float(y), "lon": lon, "lat": lat}
+
+
+def _ctx_of(ctr, mode, radius):
+    return {"name": ctr["name"], "gov_ar": ctr.get("gov_ar"), "x": ctr["x"], "y": ctr["y"], "lon": ctr["lon"], "lat": ctr["lat"], "mode": mode, "radius": radius}
+
+
+def run(q, ctx=None, point=None):
     qn0 = norm(q)
     qz = nz(qn0)
+    rad = _radius(qn0)
+    R = rad or 5.0
     SITE_W = ("افضل موقع", "افضل مكان", "انسب موقع", "انسب مكان", "موقع جديد", "مواقع جديده", "مكان جديد", "بناء معصر", "انشاء معصر", "معصره جديده", "اقترح", "مواقع مقترحه", "مواقع مناسبه", "بناء معاصر", "تكفي", "كافيه", "كفايه", "تحتاج معصر", "نقص معاصر", "كافي ", "ناقصه", "ناقص", "فجوه", "فجوات", "شح ", "حلل", "تحليل", "مناطق محتاجه", "غير مخدومه", "بعيده عن")
     g0 = gov_of(qn0)
     is_site = any(w in qz for w in SITE_W)
     near_kw = any(w in qz for w in ("قرب", "بالقرب", "حول", "قريه", "بلده", "حي "))
     is_near = any(w in qz for w in ("معصر", "معاصر", "قرب", "حول", "اين"))
+    ctr0, follow = None, False
+    if point and point.get("lon") is not None:
+        ctr0 = _point_center(float(point["lon"]), float(point["lat"]))
+    elif ctx and ctx.get("x") is not None and rad and any(w in qz for w in ("غير", "بدل", "خلي", "وسع", "صغر", "قلل", "زيد", "نفس", "المسافه", "النطاق", "الدائره", "ونفس")) and not resolve_place(qn0):
+        ctr0 = {k: ctx.get(k) for k in ("name", "gov_ar", "x", "y", "lon", "lat")}
+        follow = True
+    if ctr0 is not None:
+        near_mode = (follow and ctx.get("mode") == "near" and not is_site) or (not follow and is_near and not is_site and ("معصر" in qz or "معاصر" in qz) and ("قرب" in qz or "قريب" in qz or "حول" in qz))
+        if near_mode:
+            rows = siting.mills_near(None, ctr0, R)
+            return {"kind": "table", "tool": "mills_near_place", "data": rows, "ctx": _ctx_of(ctr0, "near", R),
+                    "note": "المعاصر ضمن %g كم من: %s. %s" % (R, ctr0["name"], "" if rows else "لا توجد معاصر في قاعدة البيانات ضمن هذا النطاق.")}
+        d0 = siting.site_advisor(None, place=ctr0["name"], radius_km=R, center=ctr0)
+        return {"kind": "siting", "tool": "site_advisor", "data": d0, "ctx": _ctx_of(ctr0, "site", R)}
     if is_site or (is_near and (not g0 or near_kw)):
         pass
         pl = resolve_place(qn0)
@@ -210,20 +249,17 @@ def run(q):
             pl = None
         if pl:
             ctr = {"name": pl["name"], "gov_ar": pl["gov_ar"], "x": pl["x"], "y": pl["y"], "lon": pl["lon"], "lat": pl["lat"]}
-            with conn() as c:
-                if is_site:
-                    return {"kind": "siting", "tool": "site_advisor", "data": siting.site_advisor(c, place=pl["name"], center=ctr)}
-                rows = siting.mills_near(c, ctr, 5.0)
-            return {"kind": "table", "tool": "mills_near_place", "data": rows,
-                    "note": "المعاصر ضمن 5 كم من: %s (%s). %s" % (pl["name"], pl["gov_ar"] or "", "لا توجد معاصر في قاعدة البيانات ضمن هذا النطاق." if not rows else "")}
+            if is_site:
+                return {"kind": "siting", "tool": "site_advisor", "ctx": _ctx_of(ctr, "site", R),
+                        "data": siting.site_advisor(None, place=pl["name"], radius_km=R, center=ctr)}
+            rows = siting.mills_near(None, ctr, R)
+            return {"kind": "table", "tool": "mills_near_place", "data": rows, "ctx": _ctx_of(ctr, "near", R),
+                    "note": "المعاصر ضمن %g كم من: %s (%s). %s" % (R, pl["name"], pl["gov_ar"] or "", "لا توجد معاصر في قاعدة البيانات ضمن هذا النطاق." if not rows else "")}
         if is_site:
             lw = leftover_words(qn0)
             if lw and not g0:
                 return {"kind": "info", "tool": "site_advisor", "data": {"text": "لم أتعرف على المكان «%s» في قاعدة البيانات (التجمعات السكانية + أسماء الأحياء والقرى من OSM). جرّبي كتابة اسم البلدة أو القرية، أو ابحثي عنه من خانة البحث أعلى الخريطة." % " ".join(lw)}}
-            import siting as _s
-            with conn() as c:
-                d = _s.site_advisor(c, gov=g0)
-            return {"kind": "siting", "tool": "site_advisor", "data": d}
+            return {"kind": "siting", "tool": "site_advisor", "data": siting.site_advisor(None, gov=g0)}
     pl1 = resolve_place(qn0)
     if pl1 and not (g0 and nz(pl1["name"]) in {nz(k) for k in GOV}) and any(w in qz for w in ("سكان", "معلومات", "عن قريه", "عن بلده", "عن حي")):
         return place_info(pl1)
@@ -477,7 +513,7 @@ async def ask_stream(request):
         return JSONResponse({"error": "empty"}, status_code=400)
     def gen():
         try:
-            r = run(q)
+            r = run(q, body.get("ctx"), body.get("point"))
         except Exception as e:
             yield json.dumps({"type": "data", "kind": "error", "error": str(e)[:300]}, ensure_ascii=False) + "\n"
             return

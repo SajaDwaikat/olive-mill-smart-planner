@@ -51,3 +51,11 @@ see `mcp_server/.env.example`). Data sources: PCBS, OpenStreetMap, UNEP-WDPCA (E
 - The mill layer is a partial sample (about 30 mills vs 116 in PCBS 2019), so gap/service analyses are overstated.
 - Site-suitability weights and exclusion distances (spring 500 m, stream 200 m) are assumptions, not legal values.
 - Official structure plans were not available; the EQA biodiversity instructions (300 m / 300-500 m) need EQA confirmation for mills.
+
+
+## ملفات إضافية
+- `tests/test_queries_AR.md` — 30 سؤالًا + التحقق مقابل QGIS + حالات الحدود.
+- `docs/mcda_review_AR.md` — مراجعة طبقة ملاءمة المواقع (للدكتور، مع نقطة الأوزان).
+- `docs/request_letters_AR.md` — رسائل طلب بيانات (الحكم المحلي، سلطة جودة البيئة، سلطة المياه).
+- `geoserver/` — ملفات تنسيق SLD وسكربت `apply_styles.py` لنشر الطبقات على GeoServer (يسأل عن كلمة سر المدير في الطرفية).
+- في الواجهة: زر 📍 لاختيار موقع على الخريطة، ويمكن المتابعة بجمل مثل «خليها 800 متر».

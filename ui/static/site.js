@@ -2,7 +2,7 @@
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const LBL={name_ar:'الاسم',name_en:'الاسم (EN)',mill_type:'نوع المعصرة',gov:'المحافظة',source:'المصدر',confidence:'الثقة بالموقع',verification:'التحقق',location_precision:'دقة الموقع',evidence:'الدليل',
-communityname_arabic:'التجمع',communityname_english:'التجمع (EN)',governoratename_arabic:'المحافظة',pop:'السكان',pop_2021:'سكان 2021',pop_source:'مصدر السكان',
+communityname_arabic:'التجمع',communityname_english:'التجمع (EN)',governoratename_arabic:'المحافظة',pop_2017:'السكان (تعداد 2017)',pop_2021:'السكان (تقدير PCBS 2021)',pop:'السكان',pop_2021:'سكان 2021',pop_source:'مصدر السكان',
 nearest_mill_name:'أقرب معصرة',nearest_mill_km:'المسافة لأقرب معصرة (كم)',mills_5km:'معاصر ضمن 5 كم',mills_10km:'معاصر ضمن 10 كم',access_class:'فئة الوصول',
 spring_m:'أقرب ينبع (م)',waterway_m:'أقرب مجرى (م)',dem_stream_m:'أقرب وادٍ DEM (م)',protected_m:'أقرب محمية (م)',buildings_100m:'مبانٍ ضمن 100 م',flag:'ملاحظات بيئية',
 km:'نصف القطر (كم)',communities:'عدد التجمعات',population:'السكان',grove_km2:'بساتين زيتون (كم²)',
@@ -113,14 +113,15 @@ $('#dform').onsubmit=async e=>{e.preventDefault();const q=$('#dq').value.trim();
  const r=await (await fetch('/api/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q:q+' قانون'})})).json();
  $('#dres').innerHTML=`<div class="card">${r.kind==='docs'?docsHtml(r.data):'لم أجد نصاً مناسباً.'}</div>`};
 // chat
+let lastCtx=null,pendingPoint=null,pickMode=false,pickMarker=null;
 const log=$('#log');let ans=L.layerGroup().addTo(map);
 function add(cls,html){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function table(rows){if(!rows||!rows.length)return'<i>لا نتائج.</i>';const ks=Object.keys(rows[0]).filter(k=>typeof rows[0][k]!=='object'&&!['gid','mill_gid','lon','lat'].includes(k));return`<table class="t"><tr>${ks.map(k=>`<th>${esc(LBL[k]||k)}</th>`).join('')}</tr>${rows.slice(0,25).map(r=>`<tr>${ks.map(k=>`<td>${esc(tv(r[k]))}</td>`).join('')}</tr>`).join('')}</table>`}
-async function streamAsk(q){const resp=await fetch('/api/ask_stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q})});
+async function streamAsk(q){const resp=await fetch('/api/ask_stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,ctx:lastCtx,point:pendingPoint})});
  const rdr=resp.body.getReader(),dec=new TextDecoder();let buf='';
  async function next(){while(true){const i=buf.indexOf('\n');if(i>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(l.trim())return JSON.parse(l);continue}
   const {value,done}=await rdr.read();if(done)return null;buf+=dec.decode(value,{stream:true})}}
- const first=await next();
+ const first=await next();pendingPoint=null;if(first&&first.ctx)lastCtx=first.ctx;
  return {first,pump:async w=>{let box=null,txt='';while(true){const e=await next();if(!e||e.type==='done')break;
   if(e.type==='token'){if(!box){box=document.createElement('div');box.className='src';box.style.whiteSpace='pre-wrap';box.style.color='#222';box.style.fontSize='14px';w.insertBefore(box,w.firstChild);box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'}txt+=e.t;box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'+esc(txt);log.scrollTop=log.scrollHeight}}}}}
 async function ask(q){add('u',esc(q));const w=add('b','جارٍ البحث في البيانات…');
@@ -164,3 +165,8 @@ function pickPlace(p){$('#pres').style.display='none';$('#pq').value=p.name_ar;p
  L.marker([p.lat,p.lon]).addTo(placeLayer).bindPopup(h).openPopup()}
 document.addEventListener('click',e=>{if(!e.target.closest('#psearch'))$('#pres').style.display='none'});
 init();
+
+$('#pick').onclick=()=>{pickMode=!pickMode;$('#pick').classList.toggle('on',pickMode);map.getContainer().style.cursor=pickMode?'crosshair':'';if(pickMode)go('mapPage')};
+map.on('click',e=>{if(!pickMode)return;pickMode=false;$('#pick').classList.remove('on');map.getContainer().style.cursor='';
+ if(pickMarker)map.removeLayer(pickMarker);pickMarker=L.marker(e.latlng).addTo(map);pendingPoint={lon:+e.latlng.lng.toFixed(6),lat:+e.latlng.lat.toFixed(6)};
+ setChat(true);ask('حلل هذا الموقع: هل المعاصر كافية وأين أفضل مكان لبناء معصرة؟')});

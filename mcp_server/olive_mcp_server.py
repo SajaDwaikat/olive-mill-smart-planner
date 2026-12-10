@@ -460,21 +460,22 @@ def site_advisor(gov: str | None = None, place: str | None = None, x: float | No
     Returns verdict, mills, underserved communities, up to 5 suggested new mill sites (from site_suitability) and gap area."""
     g = gov_of(gov) if gov else None
     with _ro() as c:
-        return siting.site_advisor(c, place=place, gov=g, radius_km=min(max(radius_km, 1), 15), center=_center(place, x, y, lon, lat))
+        return siting.site_advisor(c, place=place, gov=g, radius_km=min(max(radius_km, 0.3), 15), center=_center(place, x, y, lon, lat))
 
 
 @mcp.tool()
 def mills_near_place(x: float, y: float, radius_km: float = 5.0) -> list:
     """Olive mills within radius_km of a point given in EPSG:28191 (x,y), nearest first, with distance in km."""
     with _ro() as c:
-        return siting.mills_near(c, {"x": float(x), "y": float(y)}, min(max(radius_km, 0.5), 20))
+        return siting.mills_near(c, {"x": float(x), "y": float(y)}, min(max(radius_km, 0.3), 20))
 
 
 @mcp.tool()
 def community_access(name: str) -> dict:
-    """Population, nearest mill and mills within 5/10 km for a community (Arabic name); empty if not analysed."""
-    rows = q("select pop, nearest_mill_name, nearest_mill_km::float nearest_mill_km, mills_5km, mills_10km, access_class "
-             "from analysis.community_mill_access where name_ar=%s limit 1", (name,))
+    """Population (2017 census and PCBS 2021 projection), nearest mill and mills within 5/10 km for a community (Arabic name); empty if not analysed."""
+    rows = q("select a.pop pop_2017, round(c.pop_2021::numeric) pop_2021, a.nearest_mill_name, a.nearest_mill_km::float nearest_mill_km, "
+             "a.mills_5km, a.mills_10km, a.access_class from analysis.community_mill_access a "
+             "left join clean.communities c on c.communityname_arabic=a.name_ar where a.name_ar=%s limit 1", (name,))
     return rows[0] if rows else {}
 
 
