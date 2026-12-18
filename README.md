@@ -1,77 +1,271 @@
 # Olive & Olive-Mill Supply-Chain Smart Planner
-مخطط ذكي لسلاسل إمداد الزيتون والمعاصر (جنين، طوباس ، نابلس)
 
-Final project for *Spatial Data Analysis* (An-Najah National University, Dr. Ihab Hijazi).
+An Arabic chat-and-map assistant for planning the olive and olive-mill supply chain in the **Jenin, Tubas and Nablus** governorates of Palestine.
 
-An Arabic AI assistant over a PostGIS database: a **read-only MCP server** (21 tools), **RAG with citations** over Palestinian
-laws/instructions and studies, a PCBS indicator tool, a local Ollama LLM, and an Arabic website (map of 47 layers + floating chat + siting advisor).
+Users ask questions in Arabic, by typing or by clicking the map, and receive a table, a map and a short explanation. Legal and technical answers are returned with article and page citations.
+
+> Final project for *Spatial Data Analysis*, An-Najah National University.
+> **Team:** Saja Mohammad, Hana Izzdeen, Zeina Dawod. **Supervisor:** Dr. Ehab Hijazi.
 
 ## Contents
-| Path | What |
-|---|---|
-| `mcp_server/olive_mcp_server.py` | read-only MCP server (21 tools: mills, terrain, service areas, site suitability, siting advisor, PCBS, documents) |
-| `mcp_server/rag_ingest.py`, `rag_text.py` | document ingestion (article-level chunking) and Arabic text normalisation |
-| `mcp_server/rag_tests.py` | 25 Arabic/English retrieval tests (`rag_test_report.md`) |
-| `mcp_server/try_tools.py` | manual menu to try every tool |
-| `mcp_server/README_AR.md` | setup and usage notes (Arabic) |
-| `rag_docs/*.meta.json`, `*.txt` | document metadata and the text-only laws (PDFs are not committed) |
-| `pcbs/` | PCBS population tables and SQL |
-| `ui/` | website (Starlette + Leaflet), MCP client bridge, local-LLM client, siting advisor |
-| `scripts/` | DB backup/restore scripts |
-| `docs/layer_catalogue.pdf` | layer catalogue: the 47 map layers in 7 groups + support tables and rasters (Arabic) |
-| `*_mills*.gpkg`, `olive_gis.qgz` | mill layers and the QGIS project |
 
-## Not in the repository
-Database contents, DEM/climate rasters, large GIS data, OSM extracts, PDFs, and all credentials (`.env`, `.env.rag`;
-see `mcp_server/.env.example`). Data sources: PCBS, OpenStreetMap, UNEP-WDPCA (EQA 2023), OCHA/HDX, Copernicus GLO-30, WorldClim.
+1. [Overview](#1-overview)
+2. [Features](#2-features)
+3. [Architecture](#3-architecture)
+4. [Repository structure](#4-repository-structure)
+5. [Data](#5-data)
+6. [Installation](#6-installation)
+7. [Usage](#7-usage)
+8. [Testing and validation](#8-testing-and-validation)
+9. [Limitations](#9-limitations)
+10. [Additional documentation](#10-additional-documentation)
+11. [Authors](#11-authors)
 
-## طريقة التشغيل (Run)
-**البرامج المطلوبة:** QGIS 3.44 (فيه بايثون)، PostgreSQL 14 مع PostGIS، Ollama، Git.
+---
 
-1. **نزّلي المشروع:** `git clone https://github.com/SajaDwaikat/olive-mill-smart-planner.git`
-2. **القاعدة:** بيانات المشروع (576 MB) مش على GitHub. استلمي ملف `olive_gis.dump` من صاحبة المشروع وحطيه بمجلد `backup`، ثم شغّلي `scripts\restore_db.bat` (بيسوي القاعدة والصلاحيات لحاله، وبيسأل عن كلمة سر postgres).
-3. **كلمة السر:** انسخي `mcp_server\.env.example` باسم `.env` واكتبي فيه كلمة سر `olive_ro` اللي اخترتيها بالخطوة السابقة.
-4. **المكتبات:** `"C:\Program Files\QGIS 3.44.15\apps\Python312\python.exe" -m pip install --target mcp_server\libs -r requirements.txt`
-5. **النموذج المحلي:** ثبّتي Ollama ثم `ollama pull qwen3.5:4b`
-6. **شغّلي** `run_ui.bat` وافتحي http://127.0.0.1:8000
+## 1. Overview
 
-سيرفر MCP ما بتشغّليه بنفسك: الموقع بيشغّله تلقائياً. أول سؤال بياخد حوالي 6 ثواني، وشرح الـ LLM بياخد 30 إلى 40 ثانية على جهاز بدون كرت شاشة، بس النتيجة (الخريطة والجدول) بتظهر فوراً.
+A planner who wants to know where olive mills are, whether they are sufficient for an area, and where a new one could be built has to combine three kinds of information: spatial layers (mills, communities, groves, springs, streams, protected areas, terrain), statistical tables from the Palestinian Central Bureau of Statistics (PCBS), and laws and studies that exist only as PDF documents. Doing this by hand is slow and hard to repeat.
 
-**لو في مشكلة:** `QGIS python not found` عدّلي سطر `QPY` في `run_ui.bat`. الشرح ما بيظهر: تأكدي أن Ollama شغّال. `password authentication failed`: راجعي `.env`.
+This project stores the data in a single PostGIS database and exposes it to a language model through a **read-only Model Context Protocol (MCP) server**. The design principle is simple:
 
-**أسئلة للتجربة:** أين معاصر جنين؟ / هل تكفي المعاصر الحالية في نابلس؟ / أفضل مكان لبناء معصرة في طوباس / ما شروط ترخيص معصرة الزيتون؟
+- **Numbers and geometries come from the database.**
+- **Legal and technical statements come from indexed documents, with citations.**
+- **The language model only classifies the question and phrases the result.** It does not produce figures.
 
-## كتالوج الطبقات
-كل الطبقات الـ47 المعروضة على الموقع (سبع مجموعات) مع الجدول والنوع والمصدر: [docs/layer_catalogue.pdf](docs/layer_catalogue.pdf)
+## 2. Features
 
-## أسئلة الاختبار
-30 سؤالاً عربياً مع المتوقع والنتيجة الفعلية: [tests/test_queries_AR.md](tests/test_queries_AR.md)
+| Capability | Example question (the interface is Arabic) |
+| --- | --- |
+| Find mills near a village or a point, within a radius | `معاصر ضمن 3 كم من عرابة` (mills within 3 km of Arraba) |
+| Follow-up questions that reuse the previous place | `خليها 800 متر` (make it 800 m) |
+| Select a place by clicking on the map | Pin button on the map |
+| List communities with no mill within 10 km | `القرى البعيدة عن المعاصر في جنين` (villages far from mills in Jenin) |
+| Rank candidate sites for a new mill | `أفضل مكان لبناء معصرة في طوباس` (best place for a mill in Tubas) |
+| Judge whether existing mills are sufficient for an area | `هل تكفي المعاصر الحالية في نابلس؟` (are current mills enough in Nablus?) |
+| Screen mills near springs, streams, wells and protected areas | `معاصر قريبة من ينبع` (mills near a spring) |
+| Report population (2017 census and 2021 projection) | `عدد سكان تمون` (population of Tammun) |
+| Answer licensing and legal questions with citations | `ما شروط ترخيص معصرة الزيتون؟` (what are the licensing conditions?) |
+| Browse 47 map layers in 7 groups, a mill browser and a document list | Map page |
+| State clearly when a place is outside the study area | `أين معاصر الخليل؟` (where are the mills of Hebron?) |
 
-## Known limits
-- The mill layer is a partial sample (about 30 mills vs 116 in PCBS 2019), so gap/service analyses are overstated.
-- Site-suitability weights and exclusion distances (spring 500 m, stream 200 m) are assumptions, not legal values.
-- Official structure plans were not available; the EQA biodiversity instructions (300 m / 300-500 m) need EQA confirmation for mills.
+## 3. Architecture
 
+```
+Browser (Leaflet map + chat)
+        |  HTTP, streamed answer
+        v
+Web application  (ui/app.py, Starlette)
+   |- Rule-based router: selects a tool from Arabic keywords
+   |- MCP bridge (ui/mcp_bridge.py) --stdio-->  MCP server (read-only, 21 tools)
+   |                                                |
+   |                                                v
+   |                                  PostgreSQL + PostGIS  (database "olive_gis")
+   |                                    schemas: raw, clean, analysis, rag
+   |- Local LLM (ui/llm.py, Ollama): classifies hard questions and explains results in Arabic
+```
 
-## ملفات إضافية
-- `tests/test_queries_AR.md` — 30 سؤالًا + التحقق مقابل QGIS + حالات الحدود.
-- `docs/mcda_review_AR.md` — مراجعة طبقة ملاءمة المواقع (للدكتور، مع نقطة الأوزان).
-- `docs/request_letters_AR.md` — رسائل طلب بيانات (الحكم المحلي، سلطة جودة البيئة، سلطة المياه).
-- `geoserver/` — ملفات تنسيق SLD وسكربت `apply_styles.py` لنشر الطبقات على GeoServer (يسأل عن كلمة سر المدير في الطرفية).
-- في الواجهة: زر 📍 لاختيار موقع على الخريطة، ويمكن المتابعة بجمل مثل «خليها 800 متر».
+Request flow:
 
-
-## Architecture and diagrams
-**1) Architecture:** browser → web app → MCP bridge → MCP server (read-only) → PostGIS. The local LLM only classifies questions and explains results; data sources and legal documents enter the database through import and indexing scripts.
+1. The router in `ui/app.py` reads the question and selects a tool, for example `mills_near_community`, `service_gaps`, `best_new_mill_sites` or `answer_with_sources`.
+2. The call is made through the MCP protocol to `mcp_server/olive_mcp_server.py`, which runs read-only SQL against PostGIS.
+3. The result (table and map features) is streamed to the browser first.
+4. The local LLM then writes a short explanation from the tool output.
 
 ![Architecture](docs/diagrams/architecture.png)
 
-**2) Sequence diagram:** one question from the user to the answer, with streaming.
+![Sequence diagram](docs/diagrams/sequence.png)
 
-![Sequence](docs/diagrams/sequence.png)
+![Activity diagram](docs/diagrams/activity.png)
 
-**3) Activity diagram:** processing decisions: out of coverage, mill count, map point or follow-up, place resolution, routing, local LLM.
+Diagrams are available as SVG and PNG in [`docs/diagrams`](docs/diagrams) and are generated by `scripts/make_diagrams.py`.
 
-![Activity](docs/diagrams/activity.png)
+### Technology
 
-Diagrams are provided as SVG (scalable) and PNG in `docs/diagrams/`, generated by `scripts/make_diagrams.py`.
+| Layer | Technology |
+| --- | --- |
+| Database | PostgreSQL 14, PostGIS |
+| Tool server | Python, MCP (stdio transport), psycopg |
+| Web application | Starlette, Uvicorn, Leaflet |
+| Language model | Ollama, `qwen3.5:4b` (runs locally; no data leaves the machine) |
+| Document retrieval | Article-level chunking, Arabic text normalisation, ranked search with citations |
+| GIS tooling | QGIS 3.44 (bundled Python 3.12), GDAL/OGR |
+
+## 4. Repository structure
+
+| Path | Description |
+| --- | --- |
+| `mcp_server/olive_mcp_server.py` | MCP server with 21 read-only tools, including document search (`search_documents`, `answer_with_sources`) |
+| `mcp_server/rag_ingest.py`, `rag_text.py` | Document indexing and Arabic text normalisation |
+| `mcp_server/rag_tests.py` | 25 retrieval tests (report: `rag_test_report.md`) |
+| `mcp_server/try_tools.py` | Interactive menu to call every tool directly |
+| `ui/app.py` | Web application: routes, question router, answer composition |
+| `ui/mcp_bridge.py` | MCP client used by the web application |
+| `ui/llm.py` | Ollama client, system prompt and tool list |
+| `ui/siting.py` | Site advisor (is an area served, where a new mill could go) |
+| `ui/static/` | Front end: map, layers panel and chat (`index.html`, `site.js`, `site.css`) |
+| `rag_docs/` | Source documents: metadata and text files (PDFs are not committed) |
+| `pcbs/` | PCBS population tables and SQL |
+| `scripts/` | Database backup and restore scripts, role definitions, diagram generator |
+| `geoserver/` | Optional SLD styles and a script to publish layers to GeoServer |
+| `docs/` | Layer catalogue, diagrams and supporting documents |
+| `tests/` | Test queries with expected and actual results |
+| `*_mills*.gpkg`, `olive_gis.qgz` | Mill layers and the QGIS project |
+
+## 5. Data
+
+### Database
+
+| Schema | Contents |
+| --- | --- |
+| `raw` | Source data as received |
+| `clean` | Cleaned layers: communities, olive mills, groves, springs, waterways, protected areas, buildings, roads |
+| `analysis` | Derived results: community access to mills, service areas, `site_suitability` grid (6,350 cells) |
+| `rag` | Indexed documents and their text chunks |
+
+Two database roles separate privileges:
+
+- `olive_ro`: read-only. Used by the MCP server and the web application. Statement timeout of 15 seconds.
+- `olive_rag_w`: write access to the `rag` schema only. Used for document indexing.
+
+### Sources
+
+| Data | Source |
+| --- | --- |
+| Population, olive-press survey | Palestinian Central Bureau of Statistics (PCBS) |
+| Roads, buildings, springs, waterways, land use | OpenStreetMap |
+| Protected areas | UNEP-WDPCA (EQA 2023) |
+| Administrative boundaries | OCHA / HDX |
+| Elevation (slope, aspect, streams) | Copernicus GLO-30 DEM |
+| Rainfall and temperature | WorldClim |
+| Laws, instructions and studies | Documents listed in `rag_docs/` |
+
+### What is not in this repository
+
+Database contents, DEM and climate rasters, OpenStreetMap extracts, PDF documents and all credentials are excluded because of size, licensing or security. The database is distributed separately as a dump file (see Installation). Layer-by-layer details are in [`docs/layer_catalogue.pdf`](docs/layer_catalogue.pdf).
+
+## 6. Installation
+
+The project was developed and tested on **Windows 10/11**.
+
+### Prerequisites
+
+- [QGIS 3.44](https://qgis.org). Its bundled Python 3.12 is used to run the project.
+- [PostgreSQL 14](https://www.postgresql.org/download/) with PostGIS (installed through Stack Builder)
+- [Ollama](https://ollama.com)
+- [Git](https://git-scm.com)
+
+### Steps
+
+**1. Clone the repository**
+
+```
+git clone https://github.com/SajaDwaikat/olive-mill-smart-planner.git
+cd olive-mill-smart-planner
+```
+
+**2. Obtain the database dump**
+
+`olive_gis.dump` (about 100 MB) is not stored on GitHub. Request it from the project team (see [Authors](#11-authors)) and place it in a folder named `backup` at the project root:
+
+```
+backup\olive_gis.dump
+```
+
+**3. Restore the database**
+
+Run `scripts\restore_db.bat`. The script creates the `olive_gis` database, enables PostGIS, restores the dump and creates the two roles. You will be asked for the PostgreSQL administrator password and to choose a password for each new role. Edit the `PGBIN` line in the script if PostgreSQL is not installed in `C:\Program Files\PostgreSQL\14`.
+
+To confirm the restore:
+
+```sql
+SELECT count(*) FROM clean.olive_mills;   -- expected: 30
+```
+
+**4. Configure credentials**
+
+Copy `mcp_server\.env.example` to `mcp_server\.env` and fill in the host, port, database name, the role `olive_ro` and the password you chose. For document indexing only, make a second copy named `mcp_server\.env.rag` with the role `olive_rag_w`. Credential files are listed in `.gitignore` and must never be committed.
+
+**5. Install the Python dependencies** (once)
+
+```
+"C:\Program Files\QGIS 3.44.15\apps\Python312\python.exe" -m pip install --target mcp_server\libs -r requirements.txt
+```
+
+**6. Download the language model** (once)
+
+```
+ollama pull qwen3.5:4b
+```
+
+Keep Ollama running while you use the application.
+
+**7. Start the application**
+
+Run `run_ui.bat`, then open <http://127.0.0.1:8000>. The MCP server is started automatically by the application; it is not run manually.
+
+### Troubleshooting
+
+| Problem | Resolution |
+| --- | --- |
+| `QGIS python not found` | Edit the `QPY` line in `run_ui.bat` to point to your QGIS Python |
+| `password authentication failed` | Check the role and password in `mcp_server\.env` |
+| The map works but there is no explanation | Make sure Ollama is running and the model has been downloaded |
+| The restored tables are not visible in pgAdmin | Open `olive_gis`, then *Schemas* > `clean` > *Tables*, and refresh |
+| `.env` is missing after copying the project | It is a hidden file; enable hidden files in Explorer and copy it as well |
+| The editor reports that `olive_mcp_server` cannot be resolved | Editor warning only. Add `"python.analysis.extraPaths": ["./mcp_server", "./mcp_server/libs"]` to `.vscode/settings.json` |
+
+## 7. Usage
+
+Open <http://127.0.0.1:8000> and type a question in Arabic or click the pin button and select a point on the map. Sample questions:
+
+- `أين معاصر جنين؟` (Where are the mills of Jenin?)
+- `معاصر ضمن 3 كم من عرابة` followed by `خليها 800 متر` (Mills within 3 km of Arraba, then change the radius to 800 m)
+- `هل تكفي المعاصر الحالية في نابلس؟` (Are the existing mills in Nablus sufficient?)
+- `أفضل مكان لبناء معصرة في طوباس` (Best place to build a mill in Tubas)
+- `ما شروط ترخيص معصرة الزيتون؟` (What are the licensing conditions for an olive mill?)
+
+The table and map appear immediately. The first answer takes about 6 seconds, and the language-model explanation can take 30 to 40 seconds on a computer without a GPU.
+
+### Calling the MCP tools directly
+
+```
+set PYTHONUTF8=1
+set PYTHONPATH=mcp_server\libs
+"C:\Program Files\QGIS 3.44.15\apps\Python312\python.exe" mcp_server\try_tools.py
+```
+
+This opens a menu listing the 21 tools. It calls the tool functions directly and does not modify any data.
+
+## 8. Testing and validation
+
+- **30 Arabic test queries**, with the expected and the actual result of each: [`tests/test_queries_AR.md`](tests/test_queries_AR.md)
+- **Independent verification in QGIS.** For example, 6 mills within 3 km of Arraba, and 63 of 111 Jenin communities within range of a mill, with a maximum distance difference of 0.005 km between the system and QGIS.
+- **Edge cases:** places outside the study area, "how many mills" questions, penalty and storage questions, and radius follow-ups.
+- **25 retrieval tests** for the document search: [`rag_test_report.md`](rag_test_report.md)
+
+## 9. Limitations
+
+- **Mill coverage.** The database holds about 30 mills (27 inside the three governorates), while PCBS 2019 reports 116. Gap and sufficiency results are therefore indicative and should not be read as final planning figures.
+- **Suitability weights and exclusion distances are assumptions.** The criteria weights and distances (spring 500 m, stream 200 m) are not legal values. See [`docs/mcda_review_AR.md`](docs/mcda_review_AR.md).
+- **Straight-line distances** are used, not road-network distances.
+- **No storage or olive-yield data** is available, so storage-siting questions are declined.
+- **Regulatory inputs.** Official structure plans were not available, and the EQA biodiversity instructions (300 m and 300-500 m) need EQA confirmation as applied to mills.
+- **Candidate sites require field verification** (land ownership, access and permits).
+- Population is shown from the 2017 census and the 2021 PCBS projection, always with the year.
+
+## 10. Additional documentation
+
+| File | Content |
+| --- | --- |
+| [`docs/layer_catalogue.pdf`](docs/layer_catalogue.pdf) | The 47 map layers with table, type and source (Arabic) |
+| [`docs/mcda_review_AR.md`](docs/mcda_review_AR.md) | Review of the site-suitability layer for the supervisor (Arabic) |
+| [`docs/request_letters_AR.md`](docs/request_letters_AR.md) | Data request letters to the relevant official bodies (Arabic) |
+| [`mcp_server/README_AR.md`](mcp_server/README_AR.md) | MCP server notes (Arabic) |
+| [`geoserver/`](geoserver) | SLD styles and `apply_styles.py` to publish layers to GeoServer (optional; prompts for the GeoServer admin password) |
+
+## 11. Authors
+
+Developed by **Saja Mohammad**, **Hana Izzdeen** and **Zeina Dawod** at An-Najah National University, under the supervision of **Dr. Ehab Hijazi**, for the *Spatial Data Analysis* course.
+
+Questions and requests for the database dump can be sent to the repository owner through [GitHub](https://github.com/SajaDwaikat).

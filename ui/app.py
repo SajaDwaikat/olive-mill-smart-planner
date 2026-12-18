@@ -160,7 +160,7 @@ def hazard_answer(kind):
         return {"kind": "table", "tool": "mills_near_hazard", "data": rows,
                 "note": "لا توجد معصرة ضمن 500 م من %s في بيانات المشروع؛ هذه المعاصر ضمن 2 كم." % ar}
     return {"kind": "info", "tool": "mills_near_hazard",
-            "data": {"text": "لا توجد معصرة ضمن 2 كم من %s في بيانات المشروع (30 معصرة عينة من 116)." % ar}}
+            "data": {"text": "لا توجد معصرة ضمن 2 كم من %s في بيانات المشروع." % ar}}
 
 
 def by_tool(spec, q):
@@ -220,6 +220,7 @@ def _ctx_of(ctr, mode, radius):
 
 OUTSIDE = ("القدس", "رام الله", "رامالله", "البيره", "الخليل", "بيت لحم", "اريحا", "قلقيليه", "طولكرم", "سلفيت", "غزه", "رفح", "خان يونس", "دير البلح", "بيت جالا", "يطا", "دورا", "حلحول")
 PEN_W = ("غرام", "عقوب", "جزاء", "مخالف")
+HELP_Q = ["أين معاصر جنين؟", "المعاصر قرب عرابة", "أفضل مكان لبناء معصرة في طوباس", "القرى البعيدة عن المعاصر في نابلس", "ما شروط ترخيص معصرة الزيتون؟"]
 
 
 def _docs(q, n=5):
@@ -243,7 +244,7 @@ def _docs(q, n=5):
 def run(q, ctx=None, point=None):
     qz = nz(norm(q))
     if not point and any(nz(o) in qz for o in OUTSIDE) and not any(nz(k) in qz for k in ("جنين", "طوباس", "نابلس")):
-        return {"kind": "info", "tool": "none", "data": {"text": "هذا المكان خارج منطقة الدراسة. بيانات المشروع تغطي محافظات جنين وطوباس (مع الأغوار الشمالية) ونابلس فقط، فما عندي معاصر أو تحليل له."}}
+        return {"kind": "info", "tool": "none", "data": {"suggest": ["أين معاصر جنين؟", "أين معاصر نابلس؟", "أين معاصر طوباس؟"], "text": "هذا المكان خارج منطقة الدراسة. بيانات المشروع تغطي محافظات جنين وطوباس (مع الأغوار الشمالية) ونابلس فقط، فما عندي معاصر أو تحليل له."}}
     if any(w in qz for w in ("كم عدد", "كم معصر", "عدد المعاصر")) and ("معصر" in qz or "معاصر" in qz) and not any(w in qz for w in ("قرب", "ضمن", "حول", "سكان")):
         cov = T.mill_data_coverage()
         t = "، ".join("%s: %s معصرة في قاعدة البيانات من أصل %s حسب PCBS" % ({"Jenin+Tubas": "جنين وطوباس", "Nablus": "نابلس"}.get(c["area"], c["area"]), c["in_db"], c["pcbs_total"]) for c in cov)
@@ -300,6 +301,7 @@ def _run(q, ctx=None, point=None):
         return place_info(pl1)
     r = route(q)
     g = gov_of(norm(q))
+    _fb = False
     if r == "unknown":
         pl0 = resolve_place(qn0)
         if pl0 and not (g and nz(pl0["name"]) in {nz(k) for k in GOV}):
@@ -313,11 +315,15 @@ def _run(q, ctx=None, point=None):
             except Exception:
                 pass
         r = "docs"
+        _fb = True
     if r == "docs":
-        return _docs(q, 5)
+        d = _docs(q, 5)
+        if _fb and d["data"].get("confidence") in ("low", "none"):
+            return {"kind": "info", "tool": "none", "data": {"text": "ما قدرت أفهم سؤالك بالضبط. جرّبي سؤالاً من هالنوع:", "suggest": HELP_Q}}
+        return d
     if r == "gaps":
         return {"kind": "table", "tool": "service_gaps", "data": T.service_gaps(g, "gap_over_10km", 20),
-                "note": "قرى لا توجد معصرة ضمن 10 كم منها (حسب قاعدة البيانات الحالية، وهي عينة ناقصة)."}
+                "note": "قرى لا توجد معصرة ضمن 10 كم منها (حسب بيانات المشروع)."}
     if r == "sites":
         return {"kind": "table", "tool": "best_new_mill_sites", "data": T.best_new_mill_sites(g, 10),
                 "note": "مواقع مرشّحة فقط وليست مسحاً ميدانياً؛ الأوزان مفترضة وتحتاج مراجعة الدكتور."}

@@ -60,7 +60,7 @@ table.t{border-collapse:collapse;width:100%;font-size:13px;background:#fff}table
 #chat.on{display:flex}
 #chat .h{background:var(--olive);color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center}
 #chat .h button{background:none;border:0;color:#fff;font-size:20px;cursor:pointer}
-#log{flex:1;overflow:auto;padding:10px}
+#log{flex:1;overflow-y:auto;padding:10px;overscroll-behavior:contain;scroll-behavior:auto}
 .m{margin:7px 0;padding:8px 10px;border-radius:12px;line-height:1.7;font-size:14px}.u{background:#e3ecc9}.b{background:#fff;border:1px solid var(--line)}
 .src{font-size:12px;color:#555;border-top:1px dashed #ccc;margin-top:6px;padding-top:4px}.warn{color:#8a4b00;font-size:12px}
 #ex{padding:0 8px 4px;max-height:70px;overflow:auto}#ex span{display:inline-block;background:#eef2df;border:1px solid #cdd8a8;border-radius:12px;padding:2px 9px;margin:2px;font-size:12px;cursor:pointer}
@@ -77,3 +77,17 @@ table.t{border-collapse:collapse;width:100%;font-size:13px;background:#fff}table
 
 #pick{position:fixed;bottom:30px;inset-inline-start:92px;height:42px;padding:0 14px;border-radius:21px;background:#fff;color:var(--clay);border:2px solid var(--clay);font-size:14px;cursor:pointer;box-shadow:0 3px 12px #0003;z-index:3000}
 #pick.on{background:var(--clay);color:#fff}
+
+/* guidance: task cards, follow-up chips, place picker, wait note */
+#chat .h span{display:flex;gap:2px}
+.tasks{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tasks button{background:#eef2df;border:1px solid #cdd8a8;border-radius:12px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
+.tasks button:hover{background:#e2ebc6;border-color:var(--olive2)}
+.fu{margin-top:8px;padding-top:6px;border-top:1px dashed #ddd}
+.fc{display:inline-block;background:#fff7e8;border:1px solid #ecc89c;color:#7a4300;border-radius:12px;padding:2px 10px;margin:2px;font-size:12px;cursor:pointer}
+.fc:hover{background:#fdeede}
+.wait{margin-top:6px;font-size:12px;color:#7a7a55}
+.pp{margin-top:8px}
+.ppi{width:100%;padding:7px 10px;border:1px solid var(--line);border-radius:8px;font:inherit;margin-top:6px}
+.ppo{padding:6px 10px;cursor:pointer;border-bottom:1px solid #eee;font-size:13px}.ppo:hover{background:#eef2df}.ppo small{color:#888}
+.ppr{max-height:150px;overflow:auto;background:#fff;border-radius:8px;margin-top:4px}

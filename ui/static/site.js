@@ -115,6 +115,8 @@ $('#dform').onsubmit=async e=>{e.preventDefault();const q=$('#dq').value.trim();
 // chat
 let lastCtx=null,pendingPoint=null,pickMode=false,pickMarker=null;
 const log=$('#log');let ans=L.layerGroup().addTo(map);
+L.DomEvent.disableScrollPropagation($('#chat'));L.DomEvent.disableClickPropagation($('#chat'));
+const nearBottom=()=>log.scrollHeight-log.scrollTop-log.clientHeight<80;
 function add(cls,html){const d=document.createElement('div');d.className='m '+cls;d.innerHTML=html;log.appendChild(d);log.scrollTop=log.scrollHeight;return d}
 function table(rows){if(!rows||!rows.length)return'<i>لا نتائج.</i>';const ks=Object.keys(rows[0]).filter(k=>typeof rows[0][k]!=='object'&&!['gid','mill_gid','lon','lat'].includes(k));return`<table class="t"><tr>${ks.map(k=>`<th>${esc(LBL[k]||k)}</th>`).join('')}</tr>${rows.slice(0,25).map(r=>`<tr>${ks.map(k=>`<td>${esc(tv(r[k]))}</td>`).join('')}</tr>`).join('')}</table>`}
 async function streamAsk(q){const resp=await fetch('/api/ask_stream',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({q,ctx:lastCtx,point:pendingPoint})});
@@ -122,15 +124,15 @@ async function streamAsk(q){const resp=await fetch('/api/ask_stream',{method:'PO
  async function next(){while(true){const i=buf.indexOf('\n');if(i>=0){const l=buf.slice(0,i);buf=buf.slice(i+1);if(l.trim())return JSON.parse(l);continue}
   const {value,done}=await rdr.read();if(done)return null;buf+=dec.decode(value,{stream:true})}}
  const first=await next();pendingPoint=null;if(first&&first.ctx)lastCtx=first.ctx;
- return {first,pump:async w=>{let box=null,txt='';while(true){const e=await next();if(!e||e.type==='done')break;
-  if(e.type==='token'){if(!box){box=document.createElement('div');box.className='src';box.style.whiteSpace='pre-wrap';box.style.color='#222';box.style.fontSize='14px';w.insertBefore(box,w.firstChild);box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'}txt+=e.t;box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'+esc(txt);log.scrollTop=log.scrollHeight}}}}}
-async function ask(q){add('u',esc(q));const w=add('b','جارٍ البحث في البيانات…');
+ return {first,pump:async w=>{let box=null,txt='';while(true){const e=await next();if(!e||e.type==='done'){const wt0=w.querySelector('.wait');if(wt0)wt0.remove();if(box){cancelAnimationFrame(box._r);box._r=0;box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'+esc(txt)}break}
+  if(e.type==='token'){if(!box){const wt1=w.querySelector('.wait');if(wt1)wt1.remove();box=document.createElement('div');box.className='src';box.style.whiteSpace='pre-wrap';box.style.color='#222';box.style.fontSize='14px';w.insertBefore(box,w.firstChild);box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'}txt+=e.t;if(!box._r){box._r=requestAnimationFrame(()=>{box._r=0;const st=nearBottom();box.innerHTML='<b>🤖 شرح النموذج المحلي:</b><br>'+esc(txt);if(st)log.scrollTop=log.scrollHeight})}}}}}}
+async function ask(q){add('u',esc(q));const w=add('b','⏳ جارٍ البحث في البيانات… النتيجة بتظهر خلال ثواني');
  try{const rd=await streamAsk(q);const r=rd.first;ans.clearLayers();let h='';
   const draw=(fc,color)=>{const g=L.geoJSON(fc,{pointToLayer:(f,ll)=>L.circleMarker(ll,{radius:8,color:'#fff',weight:2,fillColor:color,fillOpacity:.95}),style:()=>({color:color,weight:2,fillOpacity:.3}),onEachFeature:(f,l)=>l.bindPopup(popupHtml('olive_mills',f.properties))}).addTo(ans);if(g.getBounds().isValid()){go('mapPage');map.fitBounds(g.getBounds().pad(.15))}};
-  if(r.kind==='map'){const n=(r.data.features||[]).length;h=`وجدت <b>${n}</b> معصرة وعرضتها على الخريطة.<div class="warn">قاعدة المعاصر عينة جزئية (30 من 116 في PCBS 2019).</div>`;if(n)draw(r.data,'#b8860b')}
+  if(r.kind==='map'){const n=(r.data.features||[]).length;h=`وجدت <b>${n}</b> معصرة وعرضتها على الخريطة.`;if(n)draw(r.data,'#b8860b')}
   else if(r.kind==='table'){let d=r.data;if(d&&d.features){draw(d,'#c0392b');h=`عُرضت ${d.features.length} نتيجة على الخريطة.`;d=d.features.map(f=>f.properties)}else if(d&&!Array.isArray(d))d=[d];
    h+=(r.note?`<div class="warn">${esc(r.note)}</div>`:'')+table(d)}
-  else if(r.kind==='info'){h=esc(r.data.text)}
+  else if(r.kind==='info'){h=esc(r.data.text)+chips(r.data.suggest)}
   else if(r.kind==='siting'){const d=r.data,sm=d.summary;h=`<b>${esc(sm.scope)}</b><div style="margin:4px 0">${esc(sm.text)}</div>`;
    if(d.center){L.circle([d.center.lat,d.center.lon],{radius:d.radius_km*1000,color:'#b5562b',weight:2,fillOpacity:.04,dashArray:'6 4'}).addTo(ans)}
    d.mills.forEach(m=>L.marker([m.lat,m.lon],{icon:L.divIcon({className:'mill-ic',html:'🫒',iconSize:[24,24]})}).bindPopup(popupHtml('olive_mills',{gid:m.gid,name_ar:m.name_ar,mill_type:m.mill_type,gov:m.gov,confidence:m.confidence})).addTo(ans));
@@ -144,9 +146,9 @@ async function ask(q){add('u',esc(q));const w=add('b','جارٍ البحث في 
    w.innerHTML=h+`<div class="src">النموذج المحلي: ${esc(r.model)} · الأدوات: ${esc((r.tools||[]).join('، ')||'—')}</div>`;log.scrollTop=log.scrollHeight;return}
   else if(r.kind==='docs')h=docsHtml(r.data);else h='خطأ: '+esc(r.error||'');
   if(r.fallback)h+=`<div class="warn">${esc(r.fallback)}</div>`;
-  w.innerHTML=h+`<div class="src">الأداة: ${esc(r.tool||'')}</div>`;await rd.pump(w)}catch(e){w.innerHTML='تعذر الاتصال بالخادم'}}
+  w.innerHTML=h+(r.kind==='info'?'':'<div class="wait">✍️ جارٍ كتابة الشرح… (قد يستغرق حتى 40 ثانية، والنتيجة أعلاه جاهزة)</div>')+(r.kind==='info'?'':chips(followUps(r)))+`<div class="src">الأداة: ${esc(r.tool||'')}</div>`;await rd.pump(w)}catch(e){w.innerHTML='تعذر الاتصال بالخادم'}}
 $('#form').onsubmit=e=>{e.preventDefault();const i=$('#q');if(i.value.trim()){ask(i.value.trim());i.value=''}};
-['أين معاصر جنين؟','أفضل مكان لبناء معصرة في طوباس','هل تكفي المعاصر الحالية في نابلس؟','القرى البعيدة عن أي معصرة','معاصر قريبة من الينابيع','ما شروط ترخيص معصرة الزيتون؟','تغطية بيانات المعاصر'].forEach(t=>{const s=document.createElement('span');s.textContent=t;s.onclick=()=>ask(t);$('#ex').appendChild(s)});
+['أين معاصر جنين؟','أفضل مكان لبناء معصرة في طوباس','هل تكفي المعاصر الحالية في نابلس؟','القرى البعيدة عن أي معصرة','معاصر قريبة من الينابيع','ما شروط ترخيص معصرة الزيتون؟'].forEach(t=>{const s=document.createElement('span');s.textContent=t;s.onclick=()=>ask(t);$('#ex').appendChild(s)});
 const setChat=on=>{$('#chat').classList.toggle('on',on);$('#fab').textContent=on?'×':'💬';try{localStorage.setItem('chatOpen',on?'1':'0')}catch(e){}};
 $('#fab').onclick=()=>setChat(!$('#chat').classList.contains('on'));$('#cx').onclick=()=>setChat(false);
 try{if(localStorage.getItem('chatOpen')==='1')setChat(true)}catch(e){}
@@ -163,6 +165,43 @@ function pickPlace(p){$('#pres').style.display='none';$('#pq').value=p.name_ar;p
  else h+='<tr><td colspan=2>لا تحليل وصول لهذا التجمع</td></tr>';
  h+=`</table><button class="pbtn" onclick="setChat(true);ask('المعاصر قرب قرية ${p.name_ar.replace(/'/g,'')}')">المعاصر القريبة (5 كم)</button> <small>الدائرة = 5 كم</small>`;
  L.marker([p.lat,p.lon]).addTo(placeLayer).bindPopup(h).openPopup()}
+
+// ---- friendly guidance: suggestion chips, follow-ups, task cards, place picker
+const chips=a=>a&&a.length?'<div class="fu">'+a.map(t=>`<span class="fc" data-q="${esc(t)}">${esc(t)}</span>`).join('')+'</div>':'';
+function followUps(r){
+ const c=r.ctx,nm=c&&c.name,pt=nm==='الموقع المحدد على الخريطة';
+ if(c&&c.mode==='near')return ['غيّري المسافة إلى 2 كم','غيّري المسافة إلى 10 كم'].concat(pt?[]:['أفضل مكان لبناء معصرة قرب '+nm]);
+ if(c&&c.mode==='site')return ['غيّري المسافة إلى 10 كم'].concat(pt?[]:['المعاصر قرب '+nm]);
+ if(r.tool==='service_gaps')return ['أفضل مكان لبناء معصرة','معاصر قريبة من الينابيع'];
+ if(r.tool==='best_new_mill_sites')return ['القرى البعيدة عن أي معصرة','معاصر قريبة من الينابيع'];
+ if(r.kind==='docs')return ['أين معاصر جنين؟','أفضل مكان لبناء معصرة'];
+ if(r.kind==='map'||r.tool==='mills_in_governorate'||r.tool==='map_layer')return ['القرى البعيدة عن أي معصرة','أفضل مكان لبناء معصرة'];
+ if(r.tool==='mills_near_hazard')return ['أفضل مكان لبناء معصرة','القرى البعيدة عن أي معصرة'];
+ return [];
+}
+const TASKS={
+ near:{p:'اكتبي اسم القرية أو البلدة:',gov:false,q:(n,g)=>'المعاصر قرب '+n},
+ enough:{p:'اختاري المحافظة، أو اكتبي اسم قرية:',gov:true,q:(n,g)=>g?'القرى البعيدة عن المعاصر في '+n:'أفضل مكان لبناء معصرة في '+n},
+ build:{p:'اختاري المحافظة، أو اكتبي اسم قرية:',gov:true,q:(n,g)=>'أفضل مكان لبناء معصرة في '+n}};
+function showWelcome(){
+ log.innerHTML='';lastCtx=null;pendingPoint=null;
+ add('b','<b>أهلاً 👋</b> أنا مساعد المعاصر. اختاري شو بدك تعرفي بضغطة، أو اكتبي سؤالك بالأسفل بصيغتك.<div class="tasks"><button data-t="near">🫒 معاصر قرب قريتي</button><button data-t="enough">⚖️ هل المعاصر كافية؟</button><button data-t="build">🏗️ أين أبني معصرة؟</button><button data-t="law">📜 شروط الترخيص</button><button data-t="map">📍 اختاري من الخريطة</button></div>');
+}
+function task(k){
+ if(k==='law'){ask('ما شروط ترخيص معصرة الزيتون؟');return}
+ if(k==='map'){$('#pick').click();add('b','اضغطي على أي نقطة بالخريطة وبحلل لك الموقع.');return}
+ const T_=TASKS[k];
+ const w=add('b',T_.p+'<div class="pp">'+(T_.gov?'<div class="tasks">'+['جنين','طوباس','نابلس'].map(g=>`<button data-g="${g}">${g}</button>`).join('')+'</div>':'')+'<input class="ppi" placeholder="اسم القرية…" autocomplete="off"><div class="ppr"></div></div>');
+ const inp=w.querySelector('.ppi'),res=w.querySelector('.ppr');let tm=null;
+ w.querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>ask(T_.q(b.dataset.g,true)));
+ inp.oninput=()=>{clearTimeout(tm);const v=inp.value.trim();if(v.length<2){res.innerHTML='';return}
+  tm=setTimeout(async()=>{try{const r=await (await fetch('/api/places?q='+encodeURIComponent(v))).json();res.innerHTML='';
+   if(!r.length){res.textContent='ما لقيت هالاسم، جرّبي كتابة ثانية';return}
+   r.slice(0,6).forEach(p=>{const d=document.createElement('div');d.className='ppo';d.innerHTML=esc(p.name_ar)+' <small>'+esc(p.gov_ar||'')+'</small>';d.onclick=()=>ask(T_.q(p.name_ar,false));res.appendChild(d)})}catch(e){}},250)};
+ inp.focus();
+}
+log.addEventListener('click',e=>{const q=e.target.closest('[data-q]');if(q){ask(q.dataset.q);return}const t=e.target.closest('[data-t]');if(t)task(t.dataset.t)});
+$('#rs').onclick=showWelcome;showWelcome();
 document.addEventListener('click',e=>{if(!e.target.closest('#psearch'))$('#pres').style.display='none'});
 init();
 

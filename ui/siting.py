@@ -4,7 +4,7 @@ Works on a village (radius around it) or a governorate. Uses the project's analy
 import math
 
 GOV_AR = {"Jenin": "جنين", "Tubas": "طوباس", "Nablus": "نابلس"}
-CAVEAT = "مواقع مرشّحة من تحليل متعدد المعايير (أوزان مفترضة)، وليست مسحاً ميدانياً؛ المعاصر في القاعدة عينة جزئية."
+CAVEAT = "مواقع مرشّحة من تحليل متعدد المعايير (أوزان مفترضة)، وليست مسحاً ميدانياً."
 
 def _f(v):
     return float(v) if v is not None else None
