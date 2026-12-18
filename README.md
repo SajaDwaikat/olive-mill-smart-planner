@@ -227,6 +227,10 @@ Open <http://127.0.0.1:8000> and type a question in Arabic or click the pin butt
 
 The table and map appear immediately. The first answer takes about 6 seconds, and the language-model explanation can take 30 to 40 seconds on a computer without a GPU.
 
+### Demo video
+
+A short walkthrough of the application (about 2.5 minutes, no audio): [`docs/demo/olive_planner_demo.mp4`](docs/demo/olive_planner_demo.mp4)
+
 ### Calling the MCP tools directly
 
 ```
